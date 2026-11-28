@@ -2,9 +2,9 @@
 // Checks the music theory: every chord type and scale, in all 12 keys.
 const fs = require('fs');
 const path = require('path');
-const g = {};
-new Function('window', fs.readFileSync(path.join(__dirname, '..', 'guitar-viz.js'), 'utf8'))(g);
-const GV = g.GV, I = GV._internal, OPEN = I.OPEN;
+const GV = require(path.join(__dirname, '..', 'guitar-viz.js'));
+const I = GV._internal, OPEN = I.OPEN;
+void fs;
 
 let passed = 0, failed = 0;
 const fail = (msg) => { failed++; console.log('  FAIL ' + msg); };
@@ -71,8 +71,8 @@ section('Scales: every scale x every key');
 for (const sc of Object.keys(I.SCALES)) for (const k of KEYS) {
   const ivs = I.SCALES[sc], root = GV.parseChord(k).root;
   const inScale = (pc) => ivs.includes((pc - root + 12) % 12);
-  const boxes = I.scaleBoxes(root, ivs);
-  const expected = ivs.length === 7 ? 7 : 5;
+  const boxes = I.scaleBoxes(root, sc);
+  const expected = ivs.length === 7 && sc !== 'aug blues' ? 7 : 5;
   ok(boxes.length === expected, `${k} ${sc}: ${boxes.length} boxes, expected ${expected}`);
   boxes.forEach((b, i) => {
     ok(b.every((n) => inScale(pcOf(n.s, n.f))), `${k} ${sc} box ${i}: a note isn't in the scale`);
@@ -113,6 +113,101 @@ for (const bad of [{}, { chord: 'Cxyz' }, { scale: 'nope', key: 'C' }, { notes: 
   let threw = false; try { I.buildModel(bad); } catch (e) { threw = true; }
   ok(threw, `${JSON.stringify(bad)} should be rejected with a message`);
 }
+
+// ------------------------------------------------------------------ v0.2: course alignment and P0 fixes
+
+section('Interval names for links (octave and compound intervals)');
+for (const [semis, want] of [[0, 'unison'], [7, 'perfect 5th'], [12, 'octave'], [-12, 'octave'], [16, 'major 10th'], [19, 'perfect 12th'], [24, 'two octaves'], [28, 'major 10th + octave']]) {
+  ok(I.relName(semis) === want, `relName(${semis}) = ${I.relName(semis)}, expected ${want}`);
+}
+
+section('Spelling by degree (never A♯ for the ♭7 of C)');
+const C = { letter: 'C', acc: '', pc: 0 }, Fs = { letter: 'F', acc: '#', pc: 6 }, D = { letter: 'D', acc: '', pc: 2 }, Gb = { letter: 'G', acc: 'b', pc: 6 };
+for (const [rn, semis, name, want] of [[C, 10, '♭7', 'B♭'], [C, 3, '♭3', 'E♭'], [C, 6, '♯4', 'F♯'], [C, 6, '♭5', 'G♭'], [Fs, 11, '7', 'E♯'], [Fs, 4, '3', 'A♯'],
+  [D, 8, '♭6', 'B♭'], [D, 3, '♭3', 'F'], [Gb, 4, '3', 'B♭'], [C, 9, '♭♭7', 'B♭♭'], [C, 2, '9', 'D'], [C, 9, '13', 'A']]) {
+  const got = I.spellIv(rn, semis, name);
+  ok(got === want, `${rn.letter}${rn.acc} + ${name} = ${got}, expected ${want}`);
+}
+const c7warn = GV.checkVoicing('x3201x', 'C7');
+ok(/B♭/.test(c7warn) && !/A♯/.test(c7warn), `C7 warning should name B♭: ${c7warn}`);
+ok(/F♯/.test(GV.describe({ chord: 'A6' })), 'A6 notes should include F♯');
+ok(/B♭/.test(GV.describe({ scale: 'minor', key: 'D', views: ['full'] })) && !/A♯/.test(GV.describe({ scale: 'minor', key: 'D', views: ['full'] })), 'D minor should be spelt with B♭');
+ok(/B♭/.test(GV.describe({ root: 'Dm', notes: [{ string: 5, fret: 1 }] })), 'note diagram in D minor should spell A string fret 1 as B♭');
+ok(/B♭/.test(GV.describe({ root: 'D', mode: 'minor', notes: [{ string: 5, fret: 1 }] })), 'mode:minor should spell as B♭');
+
+section('♯4 vs ♭5 (♯4 when the 5 is present, ♭5 when it replaces it)');
+ok(I.ivNames(I.SCALES.blues)[6] === '♯4', 'blues: ♯4');
+ok(I.ivNames(I.SCALES['aug blues'])[6] === '♯4', 'aug blues: ♯4');
+ok(I.ivNames(I.SCALES.lydian, null, 'lydian')[6] === '♯4', 'lydian: ♯4');
+ok(I.ivNames(I.SCALES.locrian)[6] === '♭5', 'locrian: ♭5');
+ok(GV.parseChord('C7b5').names[6] === '♭5', '7♭5: ♭5');
+ok(GV.parseChord('Cm7b5').names[6] === '♭5', 'm7♭5: ♭5');
+ok(GV.parseChord('Caug').names[8] === '♯5', 'aug: ♯5');
+ok(I.ivNames(I.SCALES.minor)[8] === '♭6', 'minor: ♭6');
+ok(GV.parseChord('C13').names[9] === '13' && GV.parseChord('C7#9').names[3] === '♯9', 'extension names 13 and ♯9');
+
+section('New chord types and aliases');
+for (const [name, q] of [['C6/9', '6/9'], ['Cm6/9', 'm6/9'], ['Cm/maj7', 'mmaj7'], ['Cmin/maj7', 'mmaj7'], ['Cm9maj7', 'mmaj9'], ['C7#9', '7#9'], ['C7♭9', '7b9'], ['C13', '13'], ['Cm11', 'm11'], ['C/G', ''], ['Am7/G', 'm7']]) {
+  let c; try { c = GV.parseChord(name); } catch (e) { fail(`${name}: ${e.message}`); continue; }
+  ok(c.quality === q, `${name} parsed as "${c.quality}", expected "${q}"`);
+}
+ok(GV.parseChord('C/G').bass === 7, 'C/G bass should be G');
+ok(!GV.checkVoicing('x3333x', 'C11'), '11 chord may leave out the 3 (course p.55)');
+ok(!!GV.checkVoicing('x3333x', 'C9'), '9 chord must not leave out the 3');
+ok(!GV.voicing('Am', { shape: 'C' }).frets.includes(undefined), 'Am in the C form exists');
+
+section('Scale aliases');
+ok(I.scaleName('ionian') === 'major' && I.scaleName('Aeolian') === 'natural minor', 'ionian / aeolian aliases');
+
+section('AUG box numbering: A minor pentatonic fixtures from the course book (p.49, p.51)');
+const A = 9;
+const fixture = {
+  8: { E: [3, 5], A: [3, 5], D: [2, 5], G: [2, 5], B: [3, 5], e: [3, 5] },
+  5: { E: [5, 8], A: [5, 7], D: [5, 7], G: [5, 7], B: [5, 8], e: [5, 8] },
+  3: { E: [8, 10], A: [7, 10], D: [7, 10], G: [7, 9], B: [8, 10], e: [8, 10] }
+};
+for (const [n, want] of Object.entries(fixture)) {
+  const b = I.augBox(A, 'minor pentatonic', +n);
+  const got = {}; ['E', 'A', 'D', 'G', 'B', 'e'].forEach((s, i) => { got[s] = b.notes.filter((x) => x.s === i).map((x) => x.f).sort((a, c) => a - c); });
+  ok(JSON.stringify(got) === JSON.stringify(want), `AUG Box ${n}: got ${JSON.stringify(got)}`);
+  ok(b.verified, `AUG Box ${n} should be marked verified`);
+}
+ok(I.augBox(A, 'minor pentatonic', 5).w0 === 4, 'Box 5 window starts at the index-shift fret 4');
+ok(!I.augBox(A, 'minor pentatonic', 1).verified && !I.augBox(A, 'minor pentatonic', 10).verified, 'Boxes 1 and 10 are provisional');
+ok(!I.augBox(7, 'major', 3).verified, '7-note AUG boxes are provisional');
+// Same numbers for the relative major (minor pentatonic root = major pentatonic 6th, Lesson 21)
+ok(JSON.stringify(I.augBox(0, 'major pentatonic', 5).notes) === JSON.stringify(I.augBox(A, 'minor pentatonic', 5).notes), 'C major pentatonic Box 5 = A minor pentatonic Box 5');
+// Moving one box up moves the root one fret: in the same key, a higher box number sits lower on the neck.
+ok(I.augBox(A, 'minor pentatonic', 3).w0 - I.augBox(A, 'minor pentatonic', 5).w0 === 2, 'Box 3 sits 2 frets above Box 5');
+for (let n = 1; n <= 12; n++) {
+  const b = I.augBox(A, 'minor pentatonic', n);
+  ok(b.notes.every((x) => x.f >= b.w0 + 1 && x.f <= b.w0 + 4), `AUG Box ${n}: notes outside the 4 finger frets`);
+}
+const augModel = I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug' });
+ok(augModel.sections[0].items[0].title === 'Box 5' && /frets 5–8/.test(augModel.sections[0].items[0].sub), 'single AUG box captioned "Box 5", frets 5–8');
+const augRow = I.buildModel({ scale: 'minor pentatonic', key: 'A', numbering: 'aug', views: ['boxes'] }).sections[0];
+ok(augRow.title === 'Boxes' && augRow.items.map((d) => d.title).join(',') === 'Box 8,Box 5,Box 3,Box 1,Box 10', `AUG row order up the neck: ${augRow.items.map((d) => d.title)}`);
+const libRow = I.buildModel({ scale: 'minor pentatonic', key: 'A', views: ['boxes'] }).sections[0];
+ok(libRow.title === 'Boxes' && libRow.items.every((d) => /^Box \d$/.test(d.title) && /^fret \d+/.test(d.sub)), 'library row: "Box n" with fret as secondary text');
+
+section('AUG labels and blues');
+ok(/\(1\)/.test(GV.describe({ chord: 'G7', labels: 'aug' })) === false && /intervals 1 /.test(GV.describe({ chord: 'G7', labels: 'aug' })), 'labels:aug writes the root as 1');
+ok(/intervals R /.test(GV.describe({ chord: 'G7' })), 'default labels write the root as R');
+ok(JSON.stringify(I.SCALES['aug blues']) === JSON.stringify([0, 3, 5, 6, 7, 10, 11]), 'aug blues = 1 ♭3 4 ♯4 5 ♭7 7');
+ok(/♯4/.test(GV.describe({ scale: 'aug blues', key: 'A', box: 5, numbering: 'aug', labels: 'aug' })), 'aug blues box shows ♯4');
+
+section('Titles: "Form" naming and title on note diagrams');
+ok(I.buildModel({ chord: 'C', shape: 'A' }).sections[0].items[0].title === 'C · A form', 'C · A form');
+const dupT = I.buildModel({ chords: ['C', { chord: 'C', shape: 'A' }, { chord: 'C', shape: 'E' }] }).sections[0].items.map((d) => d.title);
+ok(dupT.join('|') === 'C · open|C · A form|C · E form', `duplicate chords get forms: ${dupT.join('|')}`);
+ok(I.buildModel({ sections: [{ items: [{ title: 'Target', root: 'A', notes: [{ string: 1, fret: 5 }] }] }] }).sections[0].items[0].title === 'Target', 'title works on note diagrams in sections');
+
+section('describe()');
+const g7d = GV.describe({ chord: 'G7', position: 10 });
+ok(/G7 · (E|A|C|G|D) form · frets .* · notes .* · intervals .*/.test(g7d) && /warnings: none/.test(g7d), `describe G7:\n${g7d}`);
+const quizD = GV.describe({ root: 'A', notes: [{ string: 6, fret: 5 }, { string: 4, fret: 7, as: 'quiz' }], links: [{ from: { string: 6, fret: 5 }, to: { string: 4, fret: 7 } }] });
+ok(/fret 7 A \(R\) \[quiz\]/.test(quizD) && /: octave/.test(quizD), `describe quiz readback:\n${quizD}`);
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

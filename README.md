@@ -8,7 +8,7 @@ One file, no dependencies, no build step. Claude passes JSON; the library works 
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.1.0/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.2.0/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C' });</script>
 ```
 
@@ -28,19 +28,19 @@ Pick one of `chord`, `chords`, `scale`, `notes` or `sections`.
 { chords: ['C', 'Am', 'F', 'G'] }      // progression; items can be objects like the above
 ```
 
-Chord types: major, m, 7, maj7, m7, 6, m6, sus2, sus4, 7sus4, dim, dim7, m7b5, aug, add9, 9, 5, mmaj7 (aliases such as `min7`, `M7`, `°`, `ø`, `+` work).
+Chord types: major, m, 7, maj7, m7, 6, m6, 6/9, m6/9, 9, m9, maj9, 11, m11, 13, m13, 13b9, 7#9, 7b9, 7#5, 7b5, 9#5, 9b5, sus2, sus4, 7sus4, dim, dim7, m7b5, aug, add9, mmaj7, mmaj9, 5 (aliases such as `min7`, `M7`, `°`, `ø`, `+`, `m/maj7` work; slash chords like `C/G` too). The 5 and the course's optional tones may be left out of a voicing.
 If `frets` don't spell the named chord, a warning shows under the diagram.
 
 ### Scales (computed)
 
 ```js
-{ scale: 'major pentatonic', key: 'Bb' }                // CAGED boxes + full neck
+{ scale: 'major pentatonic', key: 'Bb' }                // boxes + full neck
 { scale: 'minor pentatonic', key: 'A', box: 1 }         // one box; Box 1 starts on the root on the low E
 { scale: 'major', key: 'G', views: ['caged'] }          // 7-note scales: 3 notes per string
 { scale: 'blues', key: 'E', views: ['full'], to: 15 }   // full neck to fret 15
 ```
 
-Scales: major, minor, major/minor pentatonic, blues, major blues, dorian, phrygian, lydian, mixolydian, locrian, harmonic minor, melodic minor.
+Scales: major (ionian), minor (aeolian, natural minor), major/minor pentatonic, blues, aug blues, major blues, dorian, phrygian, lydian, mixolydian, locrian, harmonic minor, melodic minor.
 
 ### Notes (placed exactly)
 
@@ -77,9 +77,20 @@ Add `strip: true` to any spec whose diagrams share one root. Twelve small boxes 
 { title: 'A6', strip: true, chords: [{ chord: 'A6', shape: 'E', title: 'E position' }, { chord: 'A6', shape: 'A', title: 'A position' }] }
 ```
 
+### Course alignment (Absolutely Understand Guitar)
+
+- `notation: 'aug'`: root written 1; ♯4 when the 5 is present, ♭5 when it replaces it. `labels: 'aug'` = intervals in this notation.
+- `numbering: 'aug'` on scales: Scotty's Box 1–12 (6-fret window, numbered by where the major root sits). Pentatonic Boxes 3, 5, 8 are verified against the course book; others are captioned "unverified" and show only the 4 finger frets.
+- `scale: 'aug blues'`: 1 ♭3 4 ♯4 5 ♭7 7.
+- Chord captions use "Form": `{ chord: 'C', shape: 'A' }` → "C · A form".
+
+### Text readback
+
+`GV.describe(spec)` returns plain text (works in Node: `require('./guitar-viz.js').describe(spec)`): frets, note names, intervals, hand-placed notes, links and warnings. Use it to check a spec without seeing it.
+
 ### Common options
 
-`title`, `labels: 'off' | 'notes' | 'intervals'`, `highlightRoot: false`, `orientation: 'portrait' | 'landscape'`, `strip: true`, `accidentals: 'sharp' | 'flat'` (overrides automatic spelling), `toolbar: false`, `audio: false`.
+`title`, `labels: 'off' | 'notes' | 'intervals' | 'aug'`, `notation: 'aug'`, `numbering: 'aug'`, `mode: 'minor'` (note diagrams), `highlightRoot: false`, `orientation: 'portrait' | 'landscape'`, `strip: true`, `accidentals: 'sharp' | 'flat'` (overrides automatic spelling), `toolbar: false`, `audio: false`.
 
 `GV.render` returns `{ play(), stop(), set({ labels, highlightRoot, orientation }) }`.
 

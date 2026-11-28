@@ -65,6 +65,14 @@
     ['Interval strip with a quiz (quiz notes stay hidden)', { root: 'C', strip: true, labels: 'off', neck: { from: 1, to: 5 },
       notes: [{ string: 5, fret: 3 }, { string: 4, fret: 2 }, { string: 3, fret: 0, as: 'quiz' }] }],
     ['Interval strip with mixed roots (shows a warning)', { chords: ['C', 'G'], strip: true }],
+    ['v0.2 · Scotty box numbering: A minor pentatonic, the 5 forms', { scale: 'minor pentatonic', key: 'A', numbering: 'aug', labels: 'aug', views: ['boxes'] }],
+    ['v0.2 · Scotty Box 5 of his blues scale, with strip', { scale: 'aug blues', key: 'A', box: 5, numbering: 'aug', labels: 'aug', strip: true }],
+    ['v0.2 · Quiz link stays hidden until the note is tapped', { root: 'A', labels: 'off', neck: { from: 4, to: 8 },
+      notes: [{ string: 6, fret: 5 }, { string: 4, fret: 7, as: 'quiz' }, { string: 5, fret: 7, as: 'quiz' }],
+      links: [{ from: { string: 6, fret: 5 }, to: { string: 4, fret: 7 } }, { from: { string: 6, fret: 5 }, to: { string: 5, fret: 7 } }] }],
+    ['v0.2 · Forms named, open-string roots coloured', { chords: ['Am', { chord: 'Am', shape: 'C' }, { chord: 'Am', shape: 'E' }, { chord: 'Am', shape: 'A' }] }],
+    ['v0.2 · New chord types', { chords: ['C6/9', 'Cm9', 'C7#9', 'C13'], labels: 'intervals' }],
+    ['v0.2 · D minor spelt with flats', { root: 'Dm', labels: 'notes', neck: { from: 1, to: 5 }, notes: [{ string: 5, fret: 1 }, { string: 4, fret: 0 }, { string: 4, fret: 3 }, { string: 3, fret: 2 }] }],
     ['Error handling (bad chord name)', { chord: 'Cblah' }]
   ];
   const root = document.getElementById('examples');

@@ -1,11 +1,11 @@
 ---
 name: guitar-viz
-description: Draw guitar chord boxes, scale boxes, fretboards, note relationships and note quizzes as interactive inline visuals. Use whenever a guitar lesson, chord, scale, CAGED shape, pentatonic box, interval, fretboard note or quiz would be clearer as a diagram.
+description: Draw guitar chord boxes, scale boxes, fretboards, note relationships and note quizzes as interactive inline visuals, in the vocabulary of Scotty West's Absolutely Understand Guitar (AUG) course. Use whenever a guitar lesson, chord, Form, Box, scale, mode, interval, fretboard note or quiz would be clearer as a diagram.
 ---
 
 # Guitar diagrams with guitar-viz
 
-Blair is learning guitar. Whenever a diagram would help (a chord, a progression, a scale shape, where notes sit, how two notes relate, a quiz), draw it with the guitar-viz library in an inline visual. **Never hand-draw fretboards, chord boxes or dots in SVG or HTML.** The library keeps every diagram consistent and works out the notes correctly.
+Blair is working through Scotty West's **Absolutely Understand Guitar** course. Whenever a diagram would help (a chord, a progression, a scale Box, where notes sit, how two notes relate, a quiz), draw it with the guitar-viz library in an inline visual. **Never hand-draw fretboards, chord boxes or dots in SVG or HTML.** The library keeps every diagram consistent and works out the notes correctly.
 
 ## How to embed
 
@@ -13,13 +13,19 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.1.0/guitar-viz.js"></script>
-<script>GV.render('#g', { chord: 'C' });</script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.2.0/guitar-viz.js"></script>
+<script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
 - One `GV.render` per visual. Use `chords` or `sections` to show several diagrams together; they share one toolbar.
 - Put explanations in your reply text, not inside the visual.
 - The diagram has its own play, root, labels and rotate buttons. Don't add your own controls.
+
+## Project defaults (always include these)
+
+- `notation: 'aug'` on **every** spec: Scotty's number system (root written **1**, ♯4 when the 5 is also there, ♭5 when it replaces it, 9/11/13 in chord extensions).
+- `labels`: `'aug'` (= intervals in Scotty's notation) for most lessons, `'notes'` for note-name lessons, `'off'` for most quizzes.
+- `numbering: 'aug'` on every scale spec: Scotty's Box numbers (1–12).
 
 ## Choosing the spec
 
@@ -27,52 +33,62 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 | You want to show | Spec |
 |---|---|
-| A chord | `{ chord: 'Am' }` |
-| A chord in a CAGED shape | `{ chord: 'C', shape: 'A' }` (open, E, A, C, G, D) |
-| A chord voiced up the neck | `{ chord: 'G7', position: 10 }` |
+| A chord | `{ chord: 'Am', labels: 'aug' }` |
+| A chord in a Form | `{ chord: 'C', shape: 'A', labels: 'aug' }` → titled "C · A form" (forms: open, E, A, C, G, D) |
+| A chord voiced up the neck | `{ chord: 'G7', position: 10, labels: 'aug' }` |
 | A specific voicing from a song or the course | `{ chord: 'C6', frets: 'x32210' }` (low E first, x = muted) |
-| A progression | `{ chords: ['C', 'Am', 'F', 'G'] }` |
-| A scale's boxes and full neck | `{ scale: 'minor pentatonic', key: 'A' }` |
-| One box | `{ scale: 'minor pentatonic', key: 'A', box: 1 }` |
-| Just the full neck | `{ scale: 'major', key: 'G', views: ['full'] }` |
+| A progression | `{ chords: ['C', 'Am', 'F', 'G'], labels: 'aug' }` |
+| One Box | `{ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', labels: 'aug' }` |
+| The five Form boxes of a scale | `{ scale: 'minor pentatonic', key: 'A', numbering: 'aug', labels: 'aug', views: ['boxes'] }` |
+| A scale across the neck | `{ scale: 'major', key: 'G', views: ['full'], labels: 'aug' }` |
 
-**Place notes by hand only when no named spec fits**: showing how notes relate, a target note inside a shape, or a quiz.
+Scales: `major` (alias `ionian`), `natural minor` (alias `aeolian`, `minor`), `major pentatonic`, `minor pentatonic`, `blues` (1 ♭3 4 ♯4 5 ♭7), **`aug blues`** (Scotty's: 1 ♭3 4 ♯4 5 ♭7 7, use this for his blues lessons), `major blues`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`, `harmonic minor`, `melodic minor`.
+
+Chord types: major, m, 7, maj7, m7, 6, m6, 6/9, m6/9, 9, m9, maj9, 11, m11, 13, m13, 13♭9, 7♯9, 7♭9, 7♯5, 7♭5, 9♯5, 9♭5, sus2, sus4, 7sus4, add9, dim, dim7, m7♭5, aug, m(maj7) (also `Cm/maj7`), m(maj9), 5. Slash chords like `C/G` are accepted.
+
+## Scotty's Box numbers (numbering: 'aug')
+
+- Every Box is a 6-fret window: index-shift fret, 4 finger frets, pinky-shift fret. The Box number says where the **major** root sits: Boxes 1–6 on the low E (index-shift fret … pinky-shift fret), Boxes 7–11 on the A string, Box 12 on the D string. Minor pentatonic and the modes use the same numbers as their relative major.
+- A minor pentatonic up the neck: **Box 8 (frets 2–5), Box 5 (5–8, the famous one), Box 3 (7–10), Box 1, Box 10.** The library's own numbering calls Box 5 "Box 1", so always pass `numbering: 'aug'`.
+- **Verified against the course book: pentatonic Boxes 3, 5 and 8.** All other Boxes, and every Box of a 7-note scale, are marked "unverified" under the caption. They show the notes in the 4 finger frets only; Scotty adds shift-fret notes by hand, so the library doesn't invent them. Say so if you use an unverified Box.
+
+## Placing notes yourself
+
+Only when no named spec fits: showing how notes relate, a target note, or a quiz.
 
 ```js
-{ root: 'A', neck: { from: 4, to: 8 },
+{ root: 'A', labels: 'aug', neck: { from: 4, to: 8 },
   notes: [ { string: 6, fret: 5 }, { string: 5, fret: 7 }, { string: 4, fret: 7, as: 'quiz' } ],
   links: [ { from: { string: 6, fret: 5 }, to: { string: 5, fret: 7 } } ] }
 ```
 
 - Strings are numbered like guitarists do: **1 = high e, 6 = low E**.
 - `as`: `quiz` (shows ? until tapped; add `answer` for custom reveal text), `ghost` (faint context), `accent` (terracotta), `root`.
-- `links` draw a line between two notes and label the interval automatically (or pass `label`).
-- Give `root` so intervals and root colouring work.
-- Double-check every string/fret you place: the library can't verify hand-placed notes.
+- `links` draw a line between two notes and label the interval ("perfect 5th", "octave", "major 10th"). A link touching an unrevealed quiz note shows "?" until it's tapped.
+- Give `root` so intervals and root colouring work; use `root: 'Dm'` or `mode: 'minor'` in minor keys so notes are spelt with flats where right.
+- `title` works on these too (also inside `sections`).
 
-## Options
+## Check before you embed
 
-- `labels`: `'off'`, `'notes'` or `'intervals'`. Defaults: chords off, scales intervals. For an interval lesson start with `'intervals'`; for a note-name lesson `'notes'`; for a quiz usually `'off'`.
-- `highlightRoot: false` turns off terracotta roots.
-- `orientation`: chords default to portrait, scales and notes to landscape.
-- `title` adds a heading.
-- `accidentals: 'flat'` or `'sharp'` forces spelling (otherwise chosen from the key).
+`GV.describe(spec)` returns a plain-text readback (no browser needed): frets, note names, intervals, every hand-placed note with its name and interval, link labels and warnings. **If you can run code, run it on any spec with hand-placed notes, links or explicit frets and check the output matches what you're about to say.** Example output:
+
+```
+G7 · A form · frets x 10 12 10 12 10 · notes G D F B D · intervals 1 5 ♭7 3 5
+warnings: none
+```
+
+Without a code tool, double-check string/fret maths by hand: you can't see the rendered diagram.
 
 ## Interval strip
 
-Add `strip: true` when the lesson is about **what a chord or scale is made of**: chord construction ("a 7th chord adds the ♭7"), comparing qualities (A6 vs Am6), intervals, or a scale's formula. It shows twelve boxes R to 7 above the diagram with the used intervals lit; Blair can tap a box to hear root → interval and see where it sits on the neck.
+Add `strip: true` when the lesson is about **what a chord or scale is made of**: chord construction ("a 7th chord adds the ♭7"), comparing qualities (A6 vs Am6), intervals, or a scale's formula. Twelve boxes (1 to 7) above the diagram, used intervals lit; Blair can tap a box to hear root → interval and see it on the neck. Only when every diagram shares one root. Leave it off for plain "how to play X" answers.
 
-- Only works when every diagram shares one root (e.g. one chord, one chord in several positions, one scale). Don't use it on progressions with different roots.
-- Leave it off for plain "here's how to play X" answers; it's for understanding, not every diagram.
-- Good pairings: `{ chord: 'G7', strip: true }`, `{ title: 'A6 in two positions', strip: true, chords: [{ chord: 'A6', shape: 'E', title: 'E position' }, { chord: 'A6', shape: 'A', title: 'A position' }] }`, `{ scale: 'minor pentatonic', key: 'A', box: 1, strip: true }`.
+## Teaching conventions (Scotty's words)
 
-## Teaching conventions
-
-- Box 1 of a pentatonic is the shape starting on the root on the low E (A minor pentatonic Box 1 = 5th fret).
-- Intervals are written R, ♭2, 2, ♭3, 3, 4, ♭5, 5, ♭6, 6, ♭7, 7.
-- If the user's course uses different names (e.g. Scotty's terms), use those words in your reply; the diagrams stay the same.
-- If a warning appears under a chord ("This shape is missing the 7"), the frets you gave don't match the name. Fix them before moving on.
+- Say **Form** for chord shapes ("B♭maj7 in the A Form") and **Box n** for scale fingerings, never "CAGED shape" or "position".
+- Use the number system in prose: 1, ♭3, 5, ♭7, 8 for the octave in formulas.
+- If a warning appears under a chord ("This shape is missing the ♭7 (B♭)"), the frets you gave don't match the name. Fix them before moving on.
 
 ## Quizzes
 
-Show the context notes normally and the asked-about notes as `as: 'quiz'`. Ask the question in your reply. The user taps to check; you don't need to reveal anything in text unless they ask.
+Show the context notes normally and the asked-about notes as `as: 'quiz'`, usually with `labels: 'off', notation: 'aug'` (the root still shows "1" as a reference point). Ask the question in your reply. Blair taps to check; don't reveal answers in text unless he asks.

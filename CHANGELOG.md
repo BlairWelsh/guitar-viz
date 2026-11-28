@@ -1,0 +1,43 @@
+# Changelog
+
+## v0.2.0
+
+Correctness
+- Interval links: 12 semitones is "octave"; compound names beyond it ("major 10th", "perfect 12th").
+- Quiz links show "?" until every quiz note they touch is revealed.
+- Notes are spelt from the root's letter and the interval's degree (C7's ♭7 is B♭, F♯'s 7 is E♯). Applies to labels, warnings, strip and describe.
+- Note diagrams take `mode: 'minor'` or a minor root (`'Dm'`), so minor keys get flats where correct.
+- `title` works on note diagrams (also inside `sections`); `caption` still accepted.
+- Voicing check treats the 5 and the course's optional tones as optional (the 3 only in an 11 chord).
+
+Absolutely Understand Guitar alignment
+- `numbering: 'aug'`: Scotty's Box 1–12. Pentatonic Boxes 3, 5, 8 verified against the course book; others captioned "unverified".
+- `notation: 'aug'` / `labels: 'aug'`: root written 1; ♯4 when the 5 is present, ♭5 when it replaces it; 9/11/13 extensions.
+- `scale: 'aug blues'` (1 ♭3 4 ♯4 5 ♭7 7); aliases `ionian`, `aeolian`.
+- Chord captions say "Form" ("C · A form"); duplicates in a progression are told apart by Form.
+- Box rows are headed "Boxes" and captioned "Box n" with the fret as secondary text.
+
+Readability
+- Open-string roots are ringed in terracotta.
+- Quizzes keep a labelled root even with labels off.
+
+New
+- Chord types: 6/9, m6/9, m9, maj9, 11, m11, 13, m13, 13♭9, 7♯9, 7♭9, 7♯5, 7♭5, 9♯5, 9♭5, m(maj9); aliases incl. `m/maj7`, `min/maj7`; slash chords.
+- C, G and D Forms for m, m7, maj7, 6, m6 and more (e.g. Am in the C Form).
+- `GV.describe(spec)`: plain-text readback, runs in Node.
+- Node export: `require('./guitar-viz.js')`.
+- Samples that can't load fall back to the synth silently.
+
+## Next (v0.3 backlog)
+- `colours: 'degrees'` (Scotty's rainbow, theme-matched).
+- Keys and roman numerals (major, minor, harmonic minor, Dorian, Mixolydian).
+- Partial voicings and triad inversions.
+- Interval quiz generator.
+- Barre bars, inlay dots on the full neck, shaded shift frets.
+- Mobile reflow.
+- AUG Boxes 6, 7, 9, 11, 12 and 7-note scale Boxes from the support-package charts.
+- Playwright visual tests (tests/visual).
+- Later: strumming grid; npm for artifact pages.
+
+## v0.1.0
+First release.
