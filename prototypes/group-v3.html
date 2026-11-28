@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord group v3</title>
+<style>
+:root{--fg:#2B2925;--ink:#FAF8F3;--tc:#B4664A;--cr:#FBF3EC;--page:#FAF9F5;--bg-neutral:rgba(0,0,0,.06);--font-sans:-apple-system,system-ui,sans-serif;--text-primary:var(--fg);--text-muted:#8a8780}
+@media (prefers-color-scheme:dark){:root:not([data-mode="light"]){--fg:#E8DFCF;--ink:#141312;--page:#1F1E1D;--bg-neutral:rgba(255,255,255,.07)}}
+[data-mode="dark"]{--fg:#E8DFCF;--ink:#141312;--page:#1F1E1D;--bg-neutral:rgba(255,255,255,.07)}
+body{margin:0;padding:24px 16px;background:var(--page);font-family:var(--font-sans)}
+main{max-width:680px;margin:0 auto}
+.btn,.dot,.hit{cursor:pointer;outline:none}
+.btn:focus-visible .ring{stroke:var(--tc);stroke-width:3}
+@media (prefers-reduced-motion:no-preference){
+.box,.up{transition:transform .4s cubic-bezier(.65,0,.35,1)}
+.dot,.nm{transition:fill .3s ease}
+.lbl{transition:opacity .2s ease}
+.ring,.fillc,.ic,.tl{transition:fill .25s ease,stroke .25s ease,opacity .2s ease,transform .3s cubic-bezier(.65,0,.35,1)}
+}
+</style>
+</head>
+<body>
+<main>
+<svg id="ch" width="100%" viewBox="0 0 680 194" role="img"><title>C, Am, F, G progression</title><desc>Four chord boxes with a shared play, root, label and orientation toolbar</desc>
+<g id="boards"></g>
+<rect x="607" y="41" width="36" height="144" rx="18" style="fill:var(--bg-neutral)"/>
+<g transform="translate(611 45) scale(0.5833)"><g id="bPlay" class="btn" role="button" tabindex="0" aria-label="Play progression" style="transform-box:fill-box;transform-origin:center">
+<circle cx="24" cy="24" r="22.5" style="fill:transparent;stroke:var(--fg)" stroke-width="2.2"/><path d="M26.5 12.5V31.2C26.5 34.4 23.4 36.4 19.9 35.6C16.6 34.8 14.9 32 16.2 29.6C17.5 27.3 21 26.3 23.9 27.4V12.5H24.8C25.6 16.5 31.8 17.6 31.2 24.2C30.4 21.4 28.2 20.1 26.5 19.8Z" style="fill:var(--fg)"/></g></g>
+<g transform="translate(611 81) scale(0.5833)"><g id="bRoot" class="btn" role="button" tabindex="0" aria-label="Highlight roots" aria-pressed="true" style="transform-box:fill-box;transform-origin:center">
+<circle class="ring" cx="24" cy="24" r="22.5" stroke-width="2.2"/><path class="ic" d="M24 10L31 18.5H28L33.5 25.5H29.5L35.5 33H12.5L18.5 25.5H14.5L20 18.5H17Z" stroke-width="2.2" stroke-linejoin="round"/><rect class="ic" x="22" y="33" width="4" height="5" rx="1" stroke-width="2.2"/></g></g>
+<g transform="translate(611 117) scale(0.5833)"><g id="bLab" class="btn" role="button" tabindex="0" aria-label="Labels: off" style="transform-box:fill-box;transform-origin:center">
+<circle class="ring" cx="24" cy="24" r="22.5" stroke-width="2.2"/><rect class="fillc" x="15" y="15" width="18" height="18" rx="3.5" stroke-width="2.2"/><text id="labTxt" class="tl" x="24" y="24.5" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" style="font-family:var(--font-sans)">A</text><line id="slash" class="tl" x1="9" y1="9" x2="39" y2="39" stroke-width="2.2" stroke-linecap="round"/></g></g>
+<g transform="translate(611 153) scale(0.5833)"><g id="bOri" class="btn" role="button" tabindex="0" aria-label="Rotate diagrams" style="transform-box:fill-box;transform-origin:center">
+<circle cx="24" cy="24" r="22.5" style="fill:var(--tc);stroke:var(--tc)" stroke-width="2.2"/><rect id="phone" class="ic" x="18" y="13" width="12" height="22" rx="2.5" style="fill:none;stroke:var(--cr);transform-box:fill-box;transform-origin:center" stroke-width="2.6"/></g></g>
+<text id="aerr" x="625" y="192" text-anchor="middle" font-size="11" style="fill:var(--text-muted);font-family:var(--font-sans)"></text>
+</svg>
+<script>
+const NS='http://www.w3.org/2000/svg',wrap=document.getElementById('boards');
+const CHORDS=[{name:'C',frets:'x32010',root:0},{name:'Am',frets:'x02210',root:9},{name:'F',frets:'133211',root:5},{name:'G',frets:'320003',root:7}];
+const TUNE=[4,9,2,7,11,4],OPEN_MIDI=[40,45,50,55,59,64],NAMES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'],IV=['R','b2','2','b3','3','4','b5','5','b6','6','b7','7'];
+const st={root:true,lab:0,land:false};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FG='var(--fg)',SS=18,FS=22,N=5,W=SS*5,H=FS*N,GY=58,CY=GY+H/2;
+function mk(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;}
+const boxes=[],ups=[];
+CHORDS.forEach((c,ci)=>{
+ const cx=85+145*ci,gx=cx-W/2;
+ const nm=mk('text',{class:'nm',x:cx,y:12,'text-anchor':'middle','dominant-baseline':'central','font-size':14,style:'fill:var(--fg);font-family:var(--font-sans)'},wrap);nm.textContent=c.name;
+ const g=mk('g',{class:'box',style:`transform-box:view-box;transform-origin:${cx}px ${CY}px`},wrap);
+ const ln=(x1,y1,x2,y2)=>mk('line',{x1,y1,x2,y2,style:`stroke:${FG}`,'stroke-width':1.1},g);
+ const hit=mk('rect',{class:'hit',x:gx-6,y:GY-4,width:W+12,height:H+8,fill:'transparent',tabindex:0,role:'button','aria-label':'Strum '+c.name},g);
+ for(let s=0;s<6;s++)ln(gx+s*SS,GY,gx+s*SS,GY+H);
+ for(let f=0;f<=N;f++)ln(gx,GY+f*FS,gx+W,GY+f*FS);
+ const fr=[...c.frets].filter(x=>x!=='x').map(Number).filter(x=>x>0),mn=Math.min(...fr),start=mn>2?mn:1;
+ if(start===1)ln(gx,GY+3,gx+W,GY+3);
+ const up=(x,y)=>{const u=mk('g',{class:'up',style:`transform-box:view-box;transform-origin:${x}px ${y}px`},g);ups.push(u);return u;};
+ const txt=(p,x,y,sz)=>mk('text',{x,y,'text-anchor':'middle','dominant-baseline':'central','font-size':sz,style:'font-family:var(--font-sans);pointer-events:none'},p);
+ const pn=txt(up(gx-14,GY+FS/2),gx-14,GY+FS/2,12);pn.style.fill=FG;pn.textContent=start;
+ const notes=[];
+ [...c.frets].forEach((ch,s)=>{
+  const x=gx+s*SS;
+  if(ch==='x'){const y=GY-14,r=4.5;mk('path',{d:`M${x-r} ${y-r}L${x+r} ${y+r}M${x+r} ${y-r}L${x-r} ${y+r}`,style:`stroke:${FG};fill:none`,'stroke-width':1.1},g);return;}
+  const f=+ch,pc=(TUNE[s]+f)%12,open=f===0,y=open?GY-14:GY+(f-start+0.5)*FS;
+  const dot=mk('circle',{class:'dot',cx:x,cy:y,r:open?8:8.5,'stroke-width':1.1,style:'transform-box:fill-box;transform-origin:center'},g);
+  const t=txt(up(x,y),x,y,11);t.classList.add('lbl');
+  const n={dot,t,pc,open,isR:pc===c.root,midi:OPEN_MIDI[s]+f,root:c.root};notes.push(n);
+  dot.addEventListener('click',e=>{e.stopPropagation();pluck(n.midi,0,0.9);pulse(n,0);});
+ });
+ const b={g,nm,notes,c};boxes.push(b);
+ const go=()=>strumBox(b,0);hit.addEventListener('click',go);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});
+});
+const SF='https://cdn.jsdelivr.net/gh/gleitz/midi-js-soundfonts@044fab8e1456bfafc5776e86dfd6bb8697149aef/FatBoy/acoustic_guitar_nylon-mp3/';
+const FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+let ctx=null,bus=null;const done={},synth={};
+const msg=t=>document.getElementById('aerr').textContent=t;
+try{
+ const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();
+ bus=ctx.createGain();
+ const low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=220;low.gain.value=-10;
+ const mid=ctx.createBiquadFilter();mid.type='peaking';mid.frequency.value=450;mid.Q.value=0.9;mid.gain.value=2;
+ const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=5500;hi.gain.value=-4;
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=0.003;comp.release.value=0.25;
+ const conv=ctx.createConvolver(),len=Math.floor(ctx.sampleRate*1.3),ir=ctx.createBuffer(2,len,ctx.sampleRate);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2);}
+ conv.buffer=ir;const wet=ctx.createGain();wet.gain.value=0.16;
+ const master=ctx.createGain();master.gain.value=2.2;
+ const lim=ctx.createDynamicsCompressor();lim.threshold.value=-2;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.001;lim.release.value=0.1;
+ bus.connect(low).connect(mid).connect(hi).connect(comp);comp.connect(master);comp.connect(conv).connect(wet).connect(master);master.connect(lim).connect(ctx.destination);
+}catch(e){ctx=null;}
+if(ctx){const need=[...new Set(boxes.flatMap(b=>b.notes.map(n=>n.midi)))];msg('Loading…');
+ Promise.allSettled(need.map(m=>fetch(SF+FL[m%12]+(Math.floor(m/12)-1)+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>ctx.decodeAudioData(b)).then(buf=>done[m]=buf)))
+ .then(rs=>msg(rs.some(r=>r.status==='rejected')?'Synth fallback':''));}
+function ks(midi){
+ if(synth[midi])return synth[midi];
+ const sr=ctx.sampleRate,f=440*Math.pow(2,(midi-69)/12),len=Math.floor(sr*2.6),P=Math.round(sr/f),buf=ctx.createBuffer(1,len,sr),d=buf.getChannelData(0),ring=new Float32Array(P);
+ for(let i=0;i<P;i++)ring[i]=Math.random()*2-1;
+ for(let i=0,j=0;i<len;i++){const nx=(j+1)%P,v=ring[j];ring[j]=0.4985*(v+ring[nx]);d[i]=v;j=nx;}
+ return synth[midi]=buf;
+}
+function pluck(midi,when,vel){
+ if(!ctx){msg('Audio blocked');return;}
+ if(ctx.state==='suspended')ctx.resume();
+ const buf=done[midi],src=ctx.createBufferSource(),gn=ctx.createGain(),t=ctx.currentTime+0.03+when,len=3;
+ src.buffer=buf||ks(midi);const v=buf?vel:0.28*vel;
+ gn.gain.setValueAtTime(v,t);gn.gain.setValueAtTime(v,t+len-0.6);gn.gain.exponentialRampToValueAtTime(0.0008,t+len);
+ src.connect(gn).connect(bus);src.start(t);src.stop(t+len);
+}
+function pulse(n,delay){if(reduce)return;n.dot.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,delay,easing:'ease-out'});}
+function strumBox(b,when){
+ let t=when;b.notes.forEach((n,i)=>{pluck(n.midi,t,0.62+Math.random()*0.1-i*0.02);pulse(n,t*1000);t+=0.028+Math.random()*0.012;});
+ setTimeout(()=>{b.nm.style.fill='var(--tc)';},when*1000);
+ setTimeout(()=>{b.nm.style.fill='var(--fg)';},when*1000+1100);
+}
+function playAll(){boxes.forEach((b,i)=>strumBox(b,i*1.3));}
+function label(n){return st.lab===1?NAMES[n.pc]:st.lab===2?IV[(n.pc-n.root+12)%12]:'';}
+function render(pop){
+ boxes.forEach(b=>b.g.style.transform=st.land?'rotate(-90deg)':'none');
+ ups.forEach(u=>u.style.transform=st.land?'rotate(90deg)':'none');
+ boxes.forEach(b=>b.notes.forEach(n=>{
+  const tc=st.root&&n.isR;
+  if(n.open){n.dot.style.fill='transparent';n.dot.style.stroke=FG;n.t.style.fill=FG;}
+  else{n.dot.style.fill=tc?'var(--tc)':FG;n.t.style.fill=tc?'var(--cr)':'var(--ink)';}
+  const lb=label(n);n.t.style.transformBox='fill-box';n.t.style.transformOrigin='center';
+  if(lb){n.t.textContent=lb;n.t.style.opacity=1;if(pop&&!reduce)n.t.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.12)',offset:.7},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});}
+  else n.t.style.opacity=0;
+ }));
+ const R=document.getElementById('bRoot'),rr=R.querySelector('.ring');
+ rr.style.fill=st.root?'var(--tc)':'transparent';rr.style.stroke=st.root?'var(--tc)':FG;
+ R.querySelectorAll('.ic').forEach(e=>{e.style.fill=st.root?'var(--cr)':'none';e.style.stroke=st.root?'var(--cr)':FG;});
+ const L=document.getElementById('bLab'),on=st.lab>0,lr=L.querySelector('.ring');
+ lr.style.fill=on?'var(--tc)':'transparent';lr.style.stroke=on?'var(--tc)':FG;
+ const sq=L.querySelector('.fillc');sq.style.fill=on?'var(--cr)':'none';sq.style.stroke=on?'var(--cr)':FG;
+ const lt=document.getElementById('labTxt');lt.textContent=st.lab===2?'1':'A';lt.style.fill=on?'var(--tc)':FG;
+ const sl=document.getElementById('slash');sl.style.stroke=FG;sl.style.opacity=on?0:1;
+ L.setAttribute('aria-label','Labels: '+['off','notes','intervals'][st.lab]);
+ document.getElementById('phone').style.transform=st.land?'rotate(-90deg)':'none';
+}
+function bump(g){if(!reduce)g.animate([{transform:'scale(1)'},{transform:'scale(.84)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});}
+const acts={bPlay:playAll,bRoot:()=>{st.root=!st.root;document.getElementById('bRoot').setAttribute('aria-pressed',st.root);render(false);},bLab:()=>{st.lab=(st.lab+1)%3;render(true);},bOri:()=>{st.land=!st.land;render(false);}};
+Object.keys(acts).forEach(id=>{const g=document.getElementById(id),go=()=>{bump(g);acts[id]();};g.addEventListener('click',go);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});});
+render(false);
+</script>
+</main>
+</body>
+</html>

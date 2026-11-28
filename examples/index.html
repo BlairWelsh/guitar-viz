@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>guitar-viz examples</title>
+<style>
+  :root { --page: #FAF9F5; --text: #2B2925; --muted: #8a8780; }
+  @media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { --page: #1F1E1D; --text: #E8DFCF; --muted: #9c9a92; } }
+  [data-mode="dark"] { --page: #1F1E1D; --text: #E8DFCF; --muted: #9c9a92; }
+  body { margin: 0; padding: 24px 16px 64px; background: var(--page); color: var(--text); font-family: -apple-system, system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; }
+  h2 { font-size: 15px; font-weight: 500; margin: 40px 0 4px; }
+  pre { font-size: 12px; color: var(--muted); white-space: pre-wrap; margin: 0 0 12px; }
+  .bar { display: flex; gap: 8px; justify-content: flex-end; }
+  .bar button { font: inherit; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="theme">Toggle theme</button></div>
+  <div id="examples"></div>
+</main>
+<script src="../guitar-viz.js"></script>
+<script>
+  const EXAMPLES = [
+    ['Single chord by name', { chord: 'C' }],
+    ['Chord by CAGED shape', { chord: 'C', shape: 'A' }],
+    ['Chord near a fret', { chord: 'Cmaj7', position: 8 }],
+    ['Explicit frets, validated (wrong on purpose)', { chord: 'C6', frets: 'x32010' }],
+    ['Progression', { chords: ['C', 'Am', 'F', 'G'] }],
+    ['Progression with mixed inputs', { chords: ['Am7', { chord: 'D', shape: 'A' }, { chord: 'G', frets: '320003' }, 'Cmaj7'] }],
+    ['Scale: CAGED boxes + full neck', { scale: 'major pentatonic', key: 'Bb' }],
+    ['Scale: one box', { scale: 'minor pentatonic', key: 'A', box: 1 }],
+    ['Scale: 7-note, 3 notes per string', { scale: 'major', key: 'G', views: ['caged'] }],
+    ['Blues scale full neck', { scale: 'blues', key: 'E', views: ['full'] }],
+    ['Free notes: how notes relate', {
+      root: 'A', neck: { from: 4, to: 8 },
+      notes: [
+        { string: 6, fret: 5 }, { string: 4, fret: 7 }, { string: 5, fret: 7 },
+        { string: 4, fret: 5, as: 'ghost' }
+      ],
+      links: [{ from: { string: 6, fret: 5 }, to: { string: 5, fret: 7 } }, { from: { string: 6, fret: 5 }, to: { string: 4, fret: 7 }, label: 'octave' }]
+    }],
+    ['Quiz: what are these notes?', {
+      root: 'C', labels: 'notes', neck: { from: 1, to: 5 },
+      notes: [
+        { string: 5, fret: 3 },
+        { string: 4, fret: 2, as: 'quiz' },
+        { string: 3, fret: 0, as: 'quiz' },
+        { string: 2, fret: 1, as: 'quiz', answer: 'C (the root!)' }
+      ]
+    }],
+    ['Sections mixing chords and notes', { title: 'A minor: chord and its pentatonic box', sections: [
+      { title: 'Chord', items: [{ chord: 'Am' }] },
+      { title: 'Box 1 notes around it', items: [{ root: 'A', neck: { from: 5, to: 8 }, notes: [
+        { string: 6, fret: 5 }, { string: 6, fret: 8 }, { string: 5, fret: 5 }, { string: 5, fret: 7 },
+        { string: 4, fret: 5 }, { string: 4, fret: 7 }, { string: 3, fret: 5 }, { string: 3, fret: 7 },
+        { string: 2, fret: 5 }, { string: 2, fret: 8 }, { string: 1, fret: 5 }, { string: 1, fret: 8 }] }] }
+    ] }],
+    ['Interval strip: one chord', { chord: 'G7', strip: true }],
+    ['Interval strip: a chord in two positions, note names', { title: 'A6', strip: true, labels: 'notes', chords: [
+      { chord: 'A6', shape: 'E', title: 'E position' }, { chord: 'A6', shape: 'A', title: 'A position' }] }],
+    ['Interval strip: a scale box', { scale: 'minor pentatonic', key: 'A', box: 1, strip: true }],
+    ['Interval strip with a quiz (quiz notes stay hidden)', { root: 'C', strip: true, labels: 'off', neck: { from: 1, to: 5 },
+      notes: [{ string: 5, fret: 3 }, { string: 4, fret: 2 }, { string: 3, fret: 0, as: 'quiz' }] }],
+    ['Interval strip with mixed roots (shows a warning)', { chords: ['C', 'G'], strip: true }],
+    ['Error handling (bad chord name)', { chord: 'Cblah' }]
+  ];
+  const root = document.getElementById('examples');
+  EXAMPLES.forEach(([title, spec], i) => {
+    const h = document.createElement('h2'); h.textContent = (i + 1) + '. ' + title; root.appendChild(h);
+    const pre = document.createElement('pre'); pre.textContent = JSON.stringify(spec); root.appendChild(pre);
+    const div = document.createElement('div'); div.id = 'ex' + i; root.appendChild(div);
+    GV.render(div, spec);
+  });
+  document.getElementById('theme').onclick = () => {
+    const d = document.documentElement, dark = d.dataset.mode ? d.dataset.mode === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    d.dataset.mode = dark ? 'light' : 'dark';
+  };
+</script>
+</body>
+</html>
