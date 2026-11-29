@@ -8,7 +8,7 @@ One file, no dependencies, no build step. Claude passes JSON; the library works 
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.0/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.1/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C' });</script>
 ```
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.1
+
+Review fixes (course alignment)
+- A major V / V7 in a minor key is captioned Mixolydian ♭13 (Lesson 23), not Phrygian; borrowed chords with no clear diatonic scale get no caption. New scale `mixolydian b13` (alias `mixolydian ♭13`).
+- AUG Boxes always draw their defining root, even on a shift fret. Ionian Box 1 (and Box 1 of every major mode) uses the verified course fingering (p.38) and is marked verified. Pentatonic strings with one finger-fret note take their partner from the nearer shift fret.
+- `numbering: 'aug'` switches on `notation: 'aug'` (override with `notation: 'standard'`). Every Skill example uses Scotty's notation.
+
+Nits
+- Small boxes with a fret caption don't repeat the fret number underneath.
+- No barre bar on open-position chords.
+- Quiz/link pills stay on the diagram.
+- Chords inside `sections` draw portrait next to landscape note diagrams.
+
 ## v0.3.0
 
 New

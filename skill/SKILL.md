@@ -13,7 +13,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.0/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.1/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
@@ -25,7 +25,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 - `notation: 'aug'` on **every** spec: Scotty's number system (root written **1**, ♯4 when the 5 is also there, ♭5 when it replaces it, 9/11/13 in chord extensions).
 - `labels`: `'aug'` (= intervals in Scotty's notation) for most lessons, `'notes'` for note-name lessons, `'off'` for most quizzes.
-- `numbering: 'aug'` on every scale spec: Scotty's Box numbers (1–12).
+- `numbering: 'aug'` on every scale spec: Scotty's Box numbers (1–12). (It also switches on `notation: 'aug'`.)
 
 ## Choosing the spec
 
@@ -36,17 +36,17 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 | A chord | `{ chord: 'Am', labels: 'aug' }` |
 | A chord in a Form | `{ chord: 'C', shape: 'A', labels: 'aug' }` → titled "C · A form" (forms: open, E, A, C, G, D) |
 | A chord voiced up the neck | `{ chord: 'G7', position: 10, labels: 'aug' }` |
-| A specific voicing from a song or the course | `{ chord: 'C6', frets: 'x32210' }` (low E first, x = muted) |
+| A specific voicing from a song or the course | `{ chord: 'C6', frets: 'x32210', notation: 'aug' }` (low E first, x = muted) |
 | A progression | `{ chords: ['C', 'Am', 'F', 'G'], labels: 'aug' }` |
 | One Box | `{ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', labels: 'aug' }` |
 | The five Form boxes of a scale | `{ scale: 'minor pentatonic', key: 'A', numbering: 'aug', labels: 'aug', views: ['boxes'] }` |
 | A scale across the neck | `{ scale: 'major', key: 'G', views: ['full'], labels: 'aug' }` |
 | The chords in a key (numerals + a scale for each) | `{ key: 'D', mode: 'minor', notation: 'aug' }` (add `sevenths: true` for 7th chords) |
-| A progression by numerals | `{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'] }` → Dm, C, B♭ |
+| A progression by numerals | `{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'], notation: 'aug' }` → Dm, C, B♭ |
 | Part of a chord (fills, fingerpicking) | `{ chord: 'F', shape: 'E', strings: '1-4', labels: 'aug' }` → xx3211 |
 | A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings) |
 | An interval quiz | `{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }` (optional `near: { string: 6, fret: 5 }`) |
-| A note-name quiz | `{ quiz: 'note', root: 'C', ask: ['3', '5'] }` |
+| A note-name quiz | `{ quiz: 'note', root: 'C', ask: ['3', '5'], notation: 'aug' }` |
 
 Scales: `major` (alias `ionian`), `natural minor` (alias `aeolian`, `minor`), `major pentatonic`, `minor pentatonic`, `blues` (1 ♭3 4 ♯4 5 ♭7), **`aug blues`** (Scotty's: 1 ♭3 4 ♯4 5 ♭7 7, use this for his blues lessons), `major blues`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`, `harmonic minor`, `melodic minor`.
 
@@ -56,14 +56,15 @@ Chord types: major, m, 7, maj7, m7, 6, m6, 6/9, m6/9, 9, m9, maj9, 11, m11, 13, 
 
 - Modes: `major`, `minor` (natural), `harmonic minor`, `melodic minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`.
 - Numerals: case sets the quality (`V` major, `v` minor); `°` dim, `+` aug, `7`, `maj7`, `ø7`, `°7`. In a minor key `V` / `V7` gives the major V (harmonic minor), as Scotty teaches. With no ♭/♯ the root is the key's own degree; `bVII`, `bIII`, `#iv°` borrow from the major scale.
-- Each chord is captioned with the scale that fits it (e.g. "C mixolydian" over VII in D minor): useful for "which scale over this chord".
+- Each chord is captioned with the scale that fits it (e.g. "C mixolydian" over VII in D minor): useful for "which scale over this chord". A major V / V7 in a minor key is captioned **Mixolydian ♭13** (Scotty, Lesson 23: not Phrygian, which is a minor scale). Borrowed chords with no clear diatonic scale get no caption.
 - `GV.key('D', 'minor')` returns the list as data if you just need it in text.
 
 ## Scotty's Box numbers (numbering: 'aug')
 
 - Every Box is a 6-fret window: index-shift fret, 4 finger frets, pinky-shift fret. The Box number says where the **major** root sits: Boxes 1–6 on the low E (index-shift fret … pinky-shift fret), Boxes 7–11 on the A string, Box 12 on the D string. Minor pentatonic and the modes use the same numbers as their relative major.
 - A minor pentatonic up the neck: **Box 8 (frets 2–5), Box 5 (5–8, the famous one), Box 3 (7–10), Box 1, Box 10.** The library's own numbering calls Box 5 "Box 1", so always pass `numbering: 'aug'`.
-- **Verified against the course book: pentatonic Boxes 3, 5 and 8.** All other Boxes, and every Box of a 7-note scale, are marked "unverified" under the caption. They show the notes in the 4 finger frets only; Scotty adds shift-fret notes by hand, so the library doesn't invent them. Say so if you use an unverified Box.
+- **Verified against the course book: pentatonic Boxes 3, 5 and 8, and Box 1 of the major scale and its modes (Ionian 1).** Other Boxes are marked "unverified" under the caption. They show the 4 finger frets, plus the Box's defining root (always, even on a shift fret) and, for pentatonics, the shift-fret partner of any string that would otherwise have one note. Scotty picks other shift-fret notes by hand, so the library doesn't invent them. Say so if you use an unverified Box.
+- The shaded columns are the index-shift and pinky-shift frets.
 
 ## Placing notes yourself
 

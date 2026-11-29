@@ -181,7 +181,24 @@ ok(JSON.stringify(I.augBox(0, 'major pentatonic', 5).notes) === JSON.stringify(I
 ok(I.augBox(A, 'minor pentatonic', 3).w0 - I.augBox(A, 'minor pentatonic', 5).w0 === 2, 'Box 3 sits 2 frets above Box 5');
 for (let n = 1; n <= 12; n++) {
   const b = I.augBox(A, 'minor pentatonic', n);
-  ok(b.notes.every((x) => x.f >= b.w0 + 1 && x.f <= b.w0 + 4), `AUG Box ${n}: notes outside the 4 finger frets`);
+  ok(b.notes.every((x) => x.f >= b.w0 && x.f <= b.w0 + 5), `AUG Box ${n}: notes outside the 6-fret window`);
+  ok([0, 1, 2, 3, 4, 5].every((st) => b.notes.filter((x) => x.s === st).length >= 2), `AUG Box ${n}: a pentatonic string has only one note`);
+  const str = n <= 6 ? 0 : n <= 11 ? 1 : 2, at = n <= 6 ? n - 1 : n <= 11 ? n - 6 : 1;
+  ok(b.notes.some((x) => x.s === str && x.f === b.w0 + at && (I.OPEN[x.s] + x.f) % 12 === 0), `AUG Box ${n}: defining root (C) missing`);
+  const shiftNotes = b.notes.filter((x) => x.f === b.w0 || x.f === b.w0 + 5);
+  ok(shiftNotes.every((x) => x.s === str && x.f === b.w0 + at || b.notes.filter((y) => y.s === x.s).length === 2), `AUG Box ${n}: unexplained shift-fret note`);
+}
+for (const n of [3, 5, 8]) ok(I.augBox(A, 'minor pentatonic', n).notes.every((x) => x.f >= I.augBox(A, 'minor pentatonic', n).w0 + 1 && x.f <= I.augBox(A, 'minor pentatonic', n).w0 + 4), `verified Box ${n} stays inside the finger frets`);
+
+section('AUG Ionian Box 1 fixture (course p.38, key of F)');
+const ion1 = I.augBox(5, 'major', 1), wantIon = { E: [1, 3, 5, 6], A: [1, 3, 5], D: [2, 3, 5], G: [2, 3, 5], B: [3, 5], e: [1, 3, 5] };
+const gotIon = {}; ['E', 'A', 'D', 'G', 'B', 'e'].forEach((st, i) => { gotIon[st] = ion1.notes.filter((x) => x.s === i).map((x) => x.f); });
+ok(JSON.stringify(gotIon) === JSON.stringify(wantIon) && ion1.w0 === 1 && ion1.verified, `Ionian 1 in F: ${JSON.stringify(gotIon)}`);
+const dor1 = I.augBox(7, 'dorian', 1); // G dorian has parent F major: same fingering
+ok(JSON.stringify(dor1.notes) === JSON.stringify(ion1.notes), 'G Dorian Box 1 = F Ionian Box 1 (same Box, different root)');
+for (const key of [0, 2, 4, 5, 7, 9, 11]) {
+  const b = I.augBox(key, 'major', 1);
+  ok(b.notes.every((x) => I.SCALES.major.includes(((I.OPEN[x.s] + x.f) % 12 - key + 12) % 12)), `Ionian 1 in pc ${key}: note outside the scale`);
 }
 const augModel = I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug' });
 ok(augModel.sections[0].items[0].title === 'Box 5' && /frets 5–8/.test(augModel.sections[0].items[0].sub), 'single AUG box captioned "Box 5", frets 5–8');
@@ -306,6 +323,24 @@ for (const mode of ['light', 'dark']) {
   ok(Math.abs(lum(five[0]) - lum(six[0])) > 0.15, `${mode}: 5 and 6 must differ clearly in lightness`);
 }
 ok(I.degreeOf('♭3') === 3 && I.degreeOf('9') === 2 && I.degreeOf('13') === 6 && I.degreeOf('8') === 1 && I.degreeOf('♯4') === 4, 'degreeOf');
+
+// ------------------------------------------------------------------ v0.3.1 review fixes
+section('v0.3.1: major V in minor keys = Mixolydian ♭13');
+const amProg = I.buildModel({ key: 'A', mode: 'minor', progression: ['i', 'iv', 'V7', 'v', 'VI'] }).sections[0].items.map((d) => d.sub);
+ok(amProg[2] === 'E mixolydian ♭13', `V7 in A minor: ${amProg[2]}`);
+ok(amProg[3] === 'E phrygian', `v in A minor: ${amProg[3]}`);
+ok(amProg[0] === 'A aeolian' && amProg[4] === 'F lydian', `other captions: ${amProg}`);
+ok(I.keyChords('A', 'harmonic minor')[4].scale === 'E mixolydian ♭13', 'harmonic minor V caption');
+ok(I.keyChords('C', 'major')[4].scale === 'G mixolydian', 'major key V stays mixolydian');
+ok(JSON.stringify(I.SCALES['mixolydian b13']) === JSON.stringify([0, 2, 4, 5, 7, 8, 10]) && I.scaleName('mixolydian ♭13') === 'mixolydian b13', 'mixolydian ♭13 scale');
+
+section('v0.3.1: notation follows numbering, barres, portrait chords in sections');
+ok(I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug' }).notation === 'aug', 'numbering:aug turns on aug notation');
+ok(I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', notation: 'standard' }).notation === 'standard', 'notation:standard overrides');
+for (const ch of ['A6', 'C', 'Am', 'E', 'D', 'G', 'Cadd9', 'Asus2']) ok(!I.buildModel({ chord: ch }).sections[0].items[0].barre, `${ch}: open-position chord has no barre`);
+ok(I.buildModel({ chord: 'F' }).sections[0].items[0].barre, 'F keeps its barre');
+const secChord = I.buildModel({ sections: [{ items: [{ chord: 'Am' }, { root: 'A', notes: [{ string: 1, fret: 5 }] }] }] }).sections[0].items;
+ok(secChord[0].invert === true && !secChord[1].invert, 'chords in sections draw portrait');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1,8 +1,8 @@
-/*! guitar-viz v0.3.0 | MIT | Cadence-style guitar diagrams for Claude chats */
+/*! guitar-viz v0.3.1 | MIT | Cadence-style guitar diagrams for Claude chats */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.3.0';
+  var VERSION = '0.3.1';
   var NS = 'http://www.w3.org/2000/svg';
   var OPEN = [40, 45, 50, 55, 59, 64]; // MIDI of open strings, index 0 = low E
   var STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -279,16 +279,17 @@
     'aug blues': [0, 3, 5, 6, 7, 10, 11], 'major blues': [0, 2, 3, 4, 7, 9],
     dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
     mixolydian: [0, 2, 4, 5, 7, 9, 10], locrian: [0, 1, 3, 5, 6, 8, 10],
-    'harmonic minor': [0, 2, 3, 5, 7, 8, 11], 'melodic minor': [0, 2, 3, 5, 7, 9, 11]
+    'harmonic minor': [0, 2, 3, 5, 7, 8, 11], 'melodic minor': [0, 2, 3, 5, 7, 9, 11],
+    'mixolydian b13': [0, 2, 4, 5, 7, 8, 10]
   };
-  var SCALE_ALIAS = { ionian: 'major', aeolian: 'natural minor', 'major scale': 'major', 'minor scale': 'natural minor', 'scotty blues': 'aug blues' };
+  var SCALE_ALIAS = { 'mixolydian ♭13': 'mixolydian b13', ionian: 'major', aeolian: 'natural minor', 'major scale': 'major', 'minor scale': 'natural minor', 'scotty blues': 'aug blues' };
   // Blues scales are drawn as their pentatonic boxes plus the extra notes inside each window.
   var SCALE_CORE = { blues: [0, 3, 5, 7, 10], 'aug blues': [0, 3, 5, 7, 10], 'major blues': [0, 2, 4, 7, 9] };
   // Semitones from the scale's root up to its parent major root (AUG boxes are numbered by the major root).
   var PARENT = {
     major: 0, 'major pentatonic': 0, 'major blues': 0, minor: 3, 'natural minor': 3, 'minor pentatonic': 3,
     blues: 3, 'aug blues': 3, dorian: 10, phrygian: 8, lydian: 7, mixolydian: 5, locrian: 1,
-    'harmonic minor': 3, 'melodic minor': 3
+    'harmonic minor': 3, 'melodic minor': 3, 'mixolydian b13': 5
   };
 
   function scaleName(s) {
@@ -334,7 +335,12 @@
   // boxes 1-6 = low E at w0-w5, boxes 7-11 = A string at w1-w5, box 12 = D string at w1 (course p.31).
   // Only the 4 finger frets are drawn: Scotty picks shift-fret notes by hand, so they can't be derived.
   var AUG_VERIFIED_PENTA = { 3: true, 5: true, 8: true }; // checked against course dot charts (p.49, p.51)
-  var AUG_FORM_BOXES = [8, 5, 3, 1, 10]; // the 5 no-shift shapes; A, G, E, D, C forms (support package)
+  var AUG_FORM_BOXES = [8, 5, 3, 1, 10];
+  // Major-scale family (all 7 modes share the major scale's Box fingerings, numbered by the parent major root).
+  var MAJOR_MODES = { major: 1, 'natural minor': 1, minor: 1, dorian: 1, phrygian: 1, lydian: 1, mixolydian: 1, locrian: 1 };
+  // Verified fingerings, as fret offsets from the index-shift fret w0, low E first.
+  // Ionian Box 1 in F (course p.38): E 1,3,5,6 · A 1,3,5 · D 2,3,5 · G 2,3,5 · B 3,5 · e 1,3,5 (w0 = 1).
+  var AUG_MAJOR_FIXTURES = { 1: [[0, 2, 4, 5], [0, 2, 4], [1, 2, 4], [1, 2, 4], [2, 4], [0, 2, 4]] }; // the 5 no-shift shapes; A, G, E, D, C forms (support package)
 
   function augBox(rootPc, name, n) {
     n = +n;
@@ -343,12 +349,32 @@
     var str = n <= 6 ? 0 : n <= 11 ? 1 : 2, at = n <= 6 ? n - 1 : n <= 11 ? n - 6 : 1;
     var w0 = ((majorRoot - OPEN[str] % 12 + 12) % 12) - at;
     if (w0 < 0) w0 += 12;
-    var ivs = SCALES[name], notes = [];
-    for (var s = 0; s < 6; s++) for (var f = w0 + 1; f <= w0 + 4; f++) {
-      if (ivs.indexOf(((OPEN[s] + f) % 12 - rootPc + 12) % 12) >= 0) notes.push({ s: s, f: f });
+    var ivs = SCALES[name], notes = [], inScale = function (s, f) { return ivs.indexOf(((OPEN[s] + f) % 12 - rootPc + 12) % 12) >= 0; };
+    var pentaFamily = (SCALE_CORE[name] || ivs).length === 5, majorFamily = MAJOR_MODES[name], verified = false;
+    var fixture = majorFamily && AUG_MAJOR_FIXTURES[n];
+    if (fixture) {
+      // Transcribed from the course charts (Scotty chooses the shift-fret notes; they can't be derived).
+      fixture.forEach(function (offs, s) { offs.forEach(function (o) { notes.push({ s: s, f: w0 + o }); }); });
+      verified = true;
+    } else {
+      for (var s = 0; s < 6; s++) for (var f = w0 + 1; f <= w0 + 4; f++) if (inScale(s, f)) notes.push({ s: s, f: f });
+      // The Box's defining root is always drawn, even when it sits on a shift fret.
+      var rf = w0 + at;
+      if (!notes.some(function (x) { return x.s === str && x.f === rf; })) notes.push({ s: str, f: rf });
+      if (pentaFamily) {
+        // A pentatonic string with one finger-fret note takes its partner from the nearer shift fret.
+        for (var s2 = 0; s2 < 6; s2++) {
+          var on = notes.filter(function (x) { return x.s === s2; });
+          if (on.length !== 1) continue;
+          var opts = [w0, w0 + 5].filter(function (f2) { return f2 >= 0 && inScale(s2, f2); });
+          opts.sort(function (a, b) { return Math.abs(a - on[0].f) - Math.abs(b - on[0].f); });
+          if (opts.length) notes.push({ s: s2, f: opts[0] });
+        }
+        verified = !!AUG_VERIFIED_PENTA[n];
+      }
     }
-    var pentaFamily = (SCALE_CORE[name] || ivs).length === 5;
-    return { notes: notes, n: n, w0: w0, verified: pentaFamily && !!AUG_VERIFIED_PENTA[n] };
+    notes.sort(function (a, b) { return a.s - b.s || a.f - b.f; });
+    return { notes: notes, n: n, w0: w0, verified: verified };
   }
 
   // ---------------------------------------------------------------- keys and roman numerals
@@ -356,7 +382,8 @@
   var KEY_MODES = { major: 'major', ionian: 'major', minor: 'natural minor', 'natural minor': 'natural minor', aeolian: 'natural minor',
     'harmonic minor': 'harmonic minor', 'melodic minor': 'melodic minor', dorian: 'dorian', phrygian: 'phrygian',
     lydian: 'lydian', mixolydian: 'mixolydian', locrian: 'locrian' };
-  var MODE_DISPLAY = { major: 'ionian', 'natural minor': 'aeolian' };
+  var MODE_DISPLAY = { major: 'ionian', 'natural minor': 'aeolian', 'mixolydian b13': 'mixolydian ♭13' };
+  var MINOR_KEYS = { 'natural minor': 1, 'harmonic minor': 1, 'melodic minor': 1 };
   var NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   var TRIAD_Q = { '4,7': '', '3,7': 'm', '3,6': 'dim', '4,8': 'aug' };
   var SEVENTH_Q = { '4,7,11': 'maj7', '4,7,10': '7', '3,7,10': 'm7', '3,6,10': 'm7b5', '3,6,9': 'dim7', '3,7,11': 'mmaj7', '4,8,10': '7#5' };
@@ -364,7 +391,7 @@
   // The scale that fits a chord built on degree i: the key's scale rotated to start there.
   function chordScaleName(ivs, i) {
     var rot = ivs.map(function (x) { return (x - ivs[i] + 12) % 12; }).sort(function (a, b) { return a - b; }).join(',');
-    var names = ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'natural minor', 'locrian', 'harmonic minor', 'melodic minor'];
+    var names = ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'natural minor', 'locrian', 'harmonic minor', 'melodic minor', 'mixolydian b13'];
     for (var k = 0; k < names.length; k++) if (SCALES[names[k]].join(',') === rot) return MODE_DISPLAY[names[k]] || names[k];
     return 'mode ' + (i + 1) + ' of the key';
   }
@@ -385,7 +412,8 @@
       if (!sevenths) num += tq === 'dim' ? '°' : tq === 'aug' ? '+' : '';
       else num += { maj7: 'maj7', '7': '7', m7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', '7#5': '+7' }[q] || '';
       return { degree: i + 1, numeral: num, name: rootName + q, root: (k.pc + iv) % 12, quality: q, triad: tq,
-        scale: spellIv(rootNote, iv, names[iv]) + ' ' + chordScaleName(ivs, i) };
+        // A major V in a minor key: Scotty uses Mixolydian ♭13, not Phrygian, "because it is a MINOR SCALE" (Lesson 23).
+        scale: spellIv(rootNote, iv, names[iv]) + ' ' + (MINOR_KEYS[mode] && i === 4 && (tq === '' || tq === 'aug') ? 'mixolydian ♭13' : chordScaleName(ivs, i)) };
     });
   }
 
@@ -510,7 +538,7 @@
     var title = spec.title || [prettyName(c.name), spec.shape && spec.shape !== 'open' && shape !== 'triad' ? FORM_LABEL(spec.shape) : '', part].filter(Boolean).join(' · ');
     // Barre: the lowest fret covers 3+ adjacent strings and nothing between them is muted, open or lower.
     var barre = null, fretted = notes.filter(function (n) { return n.f > 0; });
-    if (fretted.length) {
+    if (fretted.length && !notes.some(function (n) { return n.f === 0; })) { // open-position chords don't get a bar
       var fmin = Math.min.apply(null, fretted.map(function (n) { return n.f; }));
       var at = fretted.filter(function (n) { return n.f === fmin; }).map(function (n) { return n.s; });
       var lo = Math.min.apply(null, at), hi = Math.max.apply(null, at);
@@ -592,7 +620,7 @@
       if (spec.quiz !== 'interval' && spec.quiz !== 'note') throw new Error('quiz must be "interval" or "note"');
       spec = quizToNotes(spec);
     }
-    var m = { title: spec.title || null, sections: [], playMode: 'run', notation: spec.notation === 'aug' || spec.labels === 'aug' ? 'aug' : 'standard',
+    var m = { title: spec.title || null, sections: [], playMode: 'run', notation: spec.notation === 'aug' || spec.labels === 'aug' || (spec.numbering === 'aug' && spec.notation !== 'standard') ? 'aug' : 'standard',
       colours: spec.colours === 'degrees' || spec.colours === 'aug' ? 'degrees' : 'theme' };
     if (spec.key && !spec.scale && !spec.chord && !spec.chords && !spec.notes) {
       // A key: its 7 chords with roman numerals, or a progression of numerals resolved in that key.
@@ -601,7 +629,14 @@
       var list = spec.progression
         ? spec.progression.map(function (n) {
             var r = resolveNumeral(n, spec.key, mode), diat = kc.filter(function (x) { return x.root === r.root; })[0];
-            return { numeral: r.numeral, name: r.name, scale: diat ? diat.scale : null };
+            var q = parseChord(r.name).quality, scale = null;
+            var major = /^(|7|maj7|6|9|7sus4|sus4|add9|13)$/.test(q);
+            if (diat && diat.degree === 5 && MINOR_KEYS[KEY_MODES[String(mode).toLowerCase()]] && major) {
+              scale = diat.scale.split(' ')[0] + ' mixolydian ♭13'; // major V in minor (Lesson 23)
+            } else if (diat && (major === (diat.triad === '' || diat.triad === 'aug'))) {
+              scale = diat.scale; // same quality as the key's own chord: its mode fits
+            }
+            return { numeral: r.numeral, name: r.name, scale: scale };
           })
         : kc;
       var items = list.map(function (x) {
@@ -686,7 +721,9 @@
     } else if (spec.sections) {
       spec.sections.forEach(function (sec) {
         m.sections.push({ title: sec.title, items: sec.items.map(function (it) {
-          return it.chord ? chordDiagram(it, 'box') : neckDiagram(it, null);
+          if (!it.chord) return neckDiagram(it, null);
+          var cd = chordDiagram(it, 'box'); if (!spec.orientation) cd.invert = true; // chords read portrait next to landscape necks
+          return cd;
         }) });
       });
       m.defaults = { land: true, lab: 2 };
@@ -927,20 +964,21 @@
       return z;
     }
     function capH(d) { return d.title ? (d.sub ? 34 : 24) : 0; }
+    function landOf(d) { return d.invert ? !st.land : st.land; }
     function measure(d) {
-      var z = sz(d), cap = capH(d), L = st.land, large = d.size === 'large';
+      var z = sz(d), cap = capH(d), L = landOf(d), large = d.size === 'large';
       if (L) return { w: 30 + d.n * z.FS + z.r + 2, h: cap + z.r + 2 + 5 * z.SS + z.r + 20 };
       return { w: (large ? 44 : 34) + 5 * z.SS + z.r + 2, h: cap + 28 + d.n * z.FS + 8 };
     }
 
     function pos(d, z, gx, gy, s, f) {
-      var L = st.land, open = f === 0;
+      var L = landOf(d), open = f === 0;
       if (L) return [open ? gx - 15 : gx + (f - d.start + 0.5) * z.FS, gy + (5 - s) * z.SS];
       return [gx + s * z.SS, open ? gy - 15 : gy + (f - d.start + 0.5) * z.FS];
     }
 
     function drawDiagram(d, ox, oy) {
-      var z = sz(d), L = st.land, large = d.size === 'large', cap = capH(d);
+      var z = sz(d), L = landOf(d), large = d.size === 'large', cap = capH(d);
       var g = el('g', { 'class': 'gv-diagram' }, layer);
       var gx = L ? ox + 30 : ox + (large ? 44 : 34);
       var gy = L ? oy + cap + z.r + 2 : oy + cap + 28;
@@ -965,7 +1003,7 @@
       var nums = [];
       for (var k = 0; k < d.n; k++) {
         var fret = d.start + k;
-        if (large || k === 0 || (d.size === 'full' && [3, 5, 7, 9, 12, 15, 17, 19, 21].indexOf(fret) >= 0)) nums.push(k);
+        if (large || (k === 0 && !(d.sub && d.size === 'box')) || (d.size === 'full' && [3, 5, 7, 9, 12, 15, 17, 19, 21].indexOf(fret) >= 0)) nums.push(k);
       }
       nums.forEach(function (k) {
         var nx = L ? gx + (k + 0.5) * z.FS : gx - (large ? 26 : 18), ny = L ? gy + H + z.r + 10 : gy + (k + 0.5) * z.FS;
@@ -1012,7 +1050,10 @@
         var place = function (text) {
           var lw = String(text).length * 6.4 + 12, reach = z.r + 6 + Math.abs(dx / dl) * lw / 2 + Math.abs(dy / dl) * 10;
           var mx = pb[0] + dx / dl * reach, my = pb[1] + dy / dl * reach;
-          mx = Math.max(lw / 2 + 2, Math.min(AW - lw / 2 - 2, mx)); // keep the pill inside the drawing
+          // keep the pill on the diagram: within the grid (plus a dot's width), and inside the drawing
+          mx = Math.max(gx - z.r + lw / 2, Math.min(gx + W + z.r - lw / 2, mx));
+          my = Math.max(gy - z.r + 10, Math.min(gy + H + z.r - 10, my));
+          mx = Math.max(lw / 2 + 2, Math.min(AW - lw / 2 - 2, mx));
           rect.setAttribute('x', mx - lw / 2); rect.setAttribute('y', my - 10); rect.setAttribute('width', lw);
           tx.setAttribute('x', mx); tx.setAttribute('y', my + 0.5); tx.textContent = text;
         };
