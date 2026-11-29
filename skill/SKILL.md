@@ -13,7 +13,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.1/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.2/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
@@ -25,7 +25,8 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 - `notation: 'aug'` on **every** spec: Scotty's number system (root written **1**, ♯4 when the 5 is also there, ♭5 when it replaces it, 9/11/13 in chord extensions).
 - `labels`: `'aug'` (= intervals in Scotty's notation) for most lessons, `'notes'` for note-name lessons, `'off'` for most quizzes.
-- `numbering: 'aug'` on every scale spec: Scotty's Box numbers (1–12). (It also switches on `notation: 'aug'`.)
+- `numbering: 'aug'` on every scale spec: Scotty's Box numbers (1–12). It also switches on `notation: 'aug'` and Scotty's degree colours (pass `colours: 'theme'` for the plain look).
+- With `notation: 'aug'` the labels default to Scotty's intervals (quizzes stay unlabelled).
 
 ## Choosing the spec
 
@@ -44,7 +45,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 | The chords in a key (numerals + a scale for each) | `{ key: 'D', mode: 'minor', notation: 'aug' }` (add `sevenths: true` for 7th chords) |
 | A progression by numerals | `{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'], notation: 'aug' }` → Dm, C, B♭ |
 | Part of a chord (fills, fingerpicking) | `{ chord: 'F', shape: 'E', strings: '1-4', labels: 'aug' }` → xx3211 |
-| A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings) |
+| A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings). Closed, movable shapes by default; add `position: 8` to move it up the neck, `open: true` to allow open strings |
 | An interval quiz | `{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }` (optional `near: { string: 6, fret: 5 }`) |
 | A note-name quiz | `{ quiz: 'note', root: 'C', ask: ['3', '5'], notation: 'aug' }` |
 

@@ -8,7 +8,7 @@ One file, no dependencies, no build step. Claude passes JSON; the library works 
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.1/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.2/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C' });</script>
 ```
 
@@ -35,7 +35,7 @@ Partial voicings and triads:
 
 ```js
 { chord: 'F', shape: 'E', strings: '1-4' }             // xx3211: the full shape on strings 1-4 only
-{ chord: 'C', inversion: '1st', strings: '2-4' }       // close triad, bass note set by the inversion
+{ chord: 'C', inversion: '1st', strings: '2-4' }       // closed, movable triad; position: 8 moves it, open: true allows open strings
 ```
 
 ### Keys (computed)

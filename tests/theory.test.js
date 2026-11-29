@@ -342,5 +342,26 @@ ok(I.buildModel({ chord: 'F' }).sections[0].items[0].barre, 'F keeps its barre')
 const secChord = I.buildModel({ sections: [{ items: [{ chord: 'Am' }, { root: 'A', notes: [{ string: 1, fret: 5 }] }] }] }).sections[0].items;
 ok(secChord[0].invert === true && !secChord[1].invert, 'chords in sections draw portrait');
 
+// ------------------------------------------------------------------ v0.3.2 review round 2
+section('v0.3.2: inversions are closed and movable by default');
+let openTriads = 0;
+for (const root of KEYS12) for (const inv of ['root', '1st', '2nd']) for (const strs of ['1-3', '2-4', '3-5', '4-6']) {
+  const fr = I.triadVoicing(GV.parseChord(root), { inversion: inv, strings: strs });
+  if (fr.includes(0)) openTriads++;
+}
+ok(openTriads === 0, `${openTriads} major triads still use open strings by default`);
+ok(I.triadVoicing(GV.parseChord('C'), { inversion: '2nd', strings: '1-3', open: true }).join() === ',,,0,1,0', 'open:true allows the open shape');
+const pos5 = I.triadVoicing(GV.parseChord('G'), { inversion: 'root', strings: '2-4', position: 5 }).filter((f) => f !== null);
+ok(Math.min(...pos5) >= 3 && Math.min(...pos5) <= 8, `position moves a triad up the neck: ${pos5}`);
+ok(!I.buildModel({ chord: 'C', inversion: '2nd', strings: '1-3' }).sections[0].items[0].barre, 'triads never get a barre bar');
+
+section('v0.3.2: defaults');
+ok(I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug' }).colours === 'degrees', 'numbering:aug defaults to degree colours');
+ok(I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', colours: 'theme' }).colours === 'theme', 'colours:theme opts out');
+ok(I.buildModel({ scale: 'minor pentatonic', key: 'A', box: 5 }).colours === 'theme', 'library numbering keeps the theme');
+const keyD = I.buildModel({ key: 'D', mode: 'minor' }).sections[0].items;
+ok(keyD.every((d) => d.kind === 'chord' && d.sub), 'key chords carry a scale caption');
+ok(I.buildModel({ quiz: 'interval', root: 'A', ask: ['5'], notation: 'aug' }).isQuiz === true, 'quiz specs are flagged so labels stay off');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

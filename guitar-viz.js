@@ -1,8 +1,8 @@
-/*! guitar-viz v0.3.1 | MIT | Cadence-style guitar diagrams for Claude chats */
+/*! guitar-viz v0.3.2 | MIT | Cadence-style guitar diagrams for Claude chats */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.3.1';
+  var VERSION = '0.3.2';
   var NS = 'http://www.w3.org/2000/svg';
   var OPEN = [40, 45, 50, 55, 59, 64]; // MIDI of open strings, index 0 = low E
   var STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -503,6 +503,9 @@
       var span = Math.max.apply(null, frets) - Math.min.apply(null, frets);
       if (span <= 4) cands.push(frets);
     }
+    // Closed, movable shapes unless open strings are asked for (or no closed shape exists).
+    var closed = cands.filter(function (fr) { return fr.indexOf(0) < 0; });
+    if (!spec.open && closed.length) cands = closed;
     if (!cands.length) throw new Error('No playable ' + c.name + ' triad on strings ' + spec.strings);
     var lo = function (fr) { return Math.min.apply(null, fr); };
     var pick = spec.position != null ? cands.slice().sort(function (a, b) { return Math.abs(lo(a) - spec.position) - Math.abs(lo(b) - spec.position); })[0] : cands[0];
@@ -538,7 +541,7 @@
     var title = spec.title || [prettyName(c.name), spec.shape && spec.shape !== 'open' && shape !== 'triad' ? FORM_LABEL(spec.shape) : '', part].filter(Boolean).join(' · ');
     // Barre: the lowest fret covers 3+ adjacent strings and nothing between them is muted, open or lower.
     var barre = null, fretted = notes.filter(function (n) { return n.f > 0; });
-    if (fretted.length && !notes.some(function (n) { return n.f === 0; })) { // open-position chords don't get a bar
+    if (fretted.length && shape !== 'triad' && !notes.some(function (n) { return n.f === 0; })) { // no bar for open-position chords or triads
       var fmin = Math.min.apply(null, fretted.map(function (n) { return n.f; }));
       var at = fretted.filter(function (n) { return n.f === fmin; }).map(function (n) { return n.s; });
       var lo = Math.min.apply(null, at), hi = Math.max.apply(null, at);
@@ -616,12 +619,14 @@
 
   function buildModel(spec) {
     spec = spec || {};
+    var isQuiz = false;
     if (spec.quiz) {
       if (spec.quiz !== 'interval' && spec.quiz !== 'note') throw new Error('quiz must be "interval" or "note"');
-      spec = quizToNotes(spec);
+      spec = quizToNotes(spec); isQuiz = true;
     }
     var m = { title: spec.title || null, sections: [], playMode: 'run', notation: spec.notation === 'aug' || spec.labels === 'aug' || (spec.numbering === 'aug' && spec.notation !== 'standard') ? 'aug' : 'standard',
-      colours: spec.colours === 'degrees' || spec.colours === 'aug' ? 'degrees' : 'theme' };
+      colours: spec.colours === 'degrees' || spec.colours === 'aug' || (spec.numbering === 'aug' && !spec.colours) ? 'degrees' : 'theme',
+      labels: spec.labels, isQuiz: isQuiz || (spec.notes || []).some(function (n) { return n.as === 'quiz'; }) };
     if (spec.key && !spec.scale && !spec.chord && !spec.chords && !spec.notes) {
       // A key: its 7 chords with roman numerals, or a progression of numerals resolved in that key.
       var mode = spec.mode || 'major';
@@ -948,7 +953,8 @@
     var LAB = { off: 0, notes: 1, intervals: 2, aug: 2 };
     var st = {
       root: spec.highlightRoot !== false,
-      lab: LAB[spec.labels] != null ? LAB[spec.labels] : model.strip ? 2 : model.defaults.lab,
+      // Explicit labels win; else Scotty's notation means intervals (except in quizzes), else the view's default.
+      lab: LAB[model.labels] != null ? LAB[model.labels] : model.strip || (nt === 'aug' && !model.isQuiz) ? 2 : model.defaults.lab,
       land: spec.orientation ? spec.orientation === 'landscape' : model.defaults.land
     };
     var svg = el('svg', { viewBox: '0 0 680 200', role: 'img' }, host);
@@ -960,11 +966,14 @@
 
     function sz(d) {
       var z = SZ[d.size];
+      if (narrow && d.size === 'box' && landOf(d)) return { SS: 22, FS: 34, r: 10.5, fs: 12, num: 13 }; // stacked boxes on phones: bigger
+      if (d.size === 'full' && !landOf(d)) return { SS: 22, FS: 32, r: 10, fs: 11, num: 12 };
       if (d.size === 'full') { var fs = Math.min(z.FS, Math.floor((AW - 44) / d.n)); return { SS: z.SS, FS: fs, r: Math.min(z.r, fs * 0.36), fs: z.fs, num: z.num }; }
       return z;
     }
     function capH(d) { return d.title ? (d.sub ? 34 : 24) : 0; }
-    function landOf(d) { return d.invert ? !st.land : st.land; }
+    // Per-diagram orientation: chords in sections read portrait; on phones a full neck turns portrait so it stays readable.
+    function landOf(d) { var inv = d.invert || (narrow && d.size === 'full'); return inv ? !st.land : st.land; }
     function measure(d) {
       var z = sz(d), cap = capH(d), L = landOf(d), large = d.size === 'large';
       if (L) return { w: 30 + d.n * z.FS + z.r + 2, h: cap + z.r + 2 + 5 * z.SS + z.r + 20 };
@@ -1003,7 +1012,7 @@
       var nums = [];
       for (var k = 0; k < d.n; k++) {
         var fret = d.start + k;
-        if (large || (k === 0 && !(d.sub && d.size === 'box')) || (d.size === 'full' && [3, 5, 7, 9, 12, 15, 17, 19, 21].indexOf(fret) >= 0)) nums.push(k);
+        if (large || (k === 0 && !(d.kind === 'scale' && d.sub && d.size === 'box')) || (d.size === 'full' && [3, 5, 7, 9, 12, 15, 17, 19, 21].indexOf(fret) >= 0)) nums.push(k);
       }
       nums.forEach(function (k) {
         var nx = L ? gx + (k + 0.5) * z.FS : gx - (large ? 26 : 18), ny = L ? gy + H + z.r + 10 : gy + (k + 0.5) * z.FS;
@@ -1061,11 +1070,13 @@
         var rect = el('rect', { height: 20, rx: 10, style: 'fill:var(--gv-tc)' }, lg);
         var tx = el('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, style: 'fill:var(--gv-cr);font-family:var(--gv-font);transform-box:fill-box;transform-origin:center' }, lg);
         texts.push(tx);
-        place(hidden ? '?' : label);
+        // A link to an unrevealed quiz note has no label at all (a "?" pill looks like an extra note).
+        place(label);
+        if (hidden) lg.style.display = 'none';
         quiz.forEach(function (o) {
           o.onReveal.push(function () {
             if (quiz.some(function (q) { return !q.revealed; })) return;
-            place(label);
+            lg.style.display = '';
             if (!reduce) tx.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
           });
         });

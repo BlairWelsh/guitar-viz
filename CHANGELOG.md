@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.2
+
+Fixes
+- Key and progression views show each chord's fret number again (only scale boxes, which carry "frets 5–8" in the caption, skip it).
+- Interval quiz: link labels aren't drawn until their note is revealed (no "?" pills that look like extra notes).
+
+Improvements
+- Triad inversions default to closed, movable shapes; `position` moves them up the neck; `open: true` allows open strings. Triads never get a barre bar.
+- Phones: stacked scale boxes draw larger, and full necks turn portrait so they stay readable.
+- `numbering: 'aug'` defaults to Scotty's degree colours (`colours: 'theme'` opts out).
+- `notation: 'aug'` defaults labels to Scotty's intervals (quizzes stay unlabelled).
+
 ## v0.3.1
 
 Review fixes (course alignment)
