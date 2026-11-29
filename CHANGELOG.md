@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.4
+
+Fixes
+- Spelling: altered extensions and the ♭♭7 in chord diagrams are spelt as chord charts write them (E7♯9's ♯9 is G, Cdim7's ♭♭7 is A). Elsewhere double accidentals use one glyph (B𝄫, F𝄪) instead of ♭♭/♯♯.
+- Barre bars are a slim, softer rod behind the dots, so the dots and labels on the barred fret stay readable (e.g. iv · Gm in D minor).
+- `notation: 'aug'` on any scale view (full neck too) defaults to Scotty's degree colours, matching the Boxes. `colours: 'theme'` still opts out.
+
+Improvements
+- Chords with no shape or position asked for no longer land at fret 9+ when a lower playable voicing exists (A6/9, G7♯9, Am9…): the library searches for one (root in the bass, every tone, 4-fret reach, ≤4 fingers). `shape: 'A'` etc. still gives the Form.
+- Closed inversions that sit at fret 10+ add a caption with the open-string version (e.g. C 1st inversion on 2–4: "open version: x x 2 0 1 x"; `open: true` draws it).
+- `voicing: 'close'` warns when the shape stretches past 4 frets, and its "no playable" error points to the default drop 2.
+
 ## v0.3.3
 
 Fixes

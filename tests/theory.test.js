@@ -124,7 +124,7 @@ for (const [semis, want] of [[0, 'unison'], [7, 'perfect 5th'], [12, 'octave'], 
 section('Spelling by degree (never A♯ for the ♭7 of C)');
 const C = { letter: 'C', acc: '', pc: 0 }, Fs = { letter: 'F', acc: '#', pc: 6 }, D = { letter: 'D', acc: '', pc: 2 }, Gb = { letter: 'G', acc: 'b', pc: 6 };
 for (const [rn, semis, name, want] of [[C, 10, '♭7', 'B♭'], [C, 3, '♭3', 'E♭'], [C, 6, '♯4', 'F♯'], [C, 6, '♭5', 'G♭'], [Fs, 11, '7', 'E♯'], [Fs, 4, '3', 'A♯'],
-  [D, 8, '♭6', 'B♭'], [D, 3, '♭3', 'F'], [Gb, 4, '3', 'B♭'], [C, 9, '♭♭7', 'B♭♭'], [C, 2, '9', 'D'], [C, 9, '13', 'A']]) {
+  [D, 8, '♭6', 'B♭'], [D, 3, '♭3', 'F'], [Gb, 4, '3', 'B♭'], [C, 9, '♭♭7', 'B𝄫'], [C, 2, '9', 'D'], [C, 9, '13', 'A']]) {
   const got = I.spellIv(rn, semis, name);
   ok(got === want, `${rn.letter}${rn.acc} + ${name} = ${got}, expected ${want}`);
 }
@@ -403,6 +403,43 @@ section('v0.3.3: 4-note chord inversions (drop 2 on 4-string sets)');
   ok(given[0].title === 'C · 1st inversion', "order:'given' keeps the order");
   const mixed = I.buildModel({ chords: [{ chord: 'G', inversion: '1st', strings: '2-4' }, { chord: 'C', inversion: 'root', strings: '2-4' }] }).sections[0].items;
   ok(mixed[0].chordName === 'G', 'different chords keep their order');
+}
+
+section('v0.3.4: round-2 review fixes');
+{
+  const first = (sp) => GV.describe(sp).split('\n')[0];
+  ok(/notes E G♯ D G /.test(first({ chord: 'E7#9' })), 'E7♯9 spells the ♯9 as G: ' + first({ chord: 'E7#9' }));
+  ok(/ A · /.test(first({ chord: 'Cdim7' })), 'Cdim7 spells the ♭♭7 as A');
+  ok(!/♯♯|♭♭/.test(GV.describe({ key: 'Db', mode: 'minor' }).replace(/intervals[^\n]*/g, '')), 'double accidentals use 𝄪/𝄫 glyphs');
+  ok(/B𝄫/.test(GV.describe({ key: 'Db', mode: 'minor' })), 'D♭ minor keeps B𝄫 (theory spelling inside keys)');
+  ok(I.spellIv({ letter: 'E', acc: '', pc: 4 }, 3, '♯9') === 'F𝄪', 'spellIv without simple keeps F𝄪');
+  ok(I.buildModel({ scale: 'major', key: 'G', views: ['full'], notation: 'aug' }).colours === 'degrees', 'notation:aug scale views get degree colours');
+  ok(I.buildModel({ scale: 'major', key: 'G', views: ['full'], notation: 'aug', colours: 'theme' }).colours === 'theme', 'colours:theme still overrides');
+  ok(I.buildModel({ chord: 'C', notation: 'aug' }).colours === 'theme', 'chords keep the theme colours');
+  const KEYS12 = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  let high = 0, alts = 0;
+  for (const q of GV.chordTypes) for (const k of KEYS12) {
+    let v; try { v = GV.voicing(k + q); } catch (e) { continue; }
+    const fr = v.frets.filter((f) => f !== null && f > 0), lo = fr.length ? Math.min(...fr) : 0;
+    if (v.shape === 'voicing') {
+      alts++;
+      ok(!GV.checkVoicing(v.frets, k + q), `${k + q} search voicing has every tone`);
+      ok(Math.max(...fr) - lo <= 3, `${k + q} search voicing within 4 frets`);
+      const on = v.frets.map((f, s) => f === null ? null : s).filter((s) => s !== null);
+      ok((OPEN[on[0]] + v.frets[on[0]]) % 12 === GV.parseChord(k + q).root, `${k + q} search voicing has the root in the bass`);
+    }
+    if (lo >= 10) high++;
+  }
+  console.log(`  (${alts} lower voicings found by search)`);
+  ok(high === 0, `${high} default chord voicings still start at fret 10+`);
+  const a69 = GV.voicing('A6/9').frets.filter((f) => f > 0);
+  ok(Math.min(...a69) < 9, 'A6/9 default is low on the neck: ' + GV.voicing('A6/9').frets.join());
+  ok(GV.voicing('A6/9', { shape: 'A' }).frets[1] === 12, 'asking for the A form still gives it');
+  const inv = I.buildModel({ chord: 'C', inversion: '1st', strings: '2-4' }).sections[0].items[0];
+  ok(inv.sub === 'open version: x x 2 0 1 x', 'high closed inversion points to the open version: ' + inv.sub);
+  ok(!I.buildModel({ chord: 'C', inversion: 'root', strings: '2-4' }).sections[0].items[0].sub, 'low inversions get no extra caption');
+  ok(/big stretch/.test(I.buildModel({ chord: 'C7', inversion: '1st', strings: '1-4', voicing: 'close' }).sections[0].items[0].warning || ''), 'close voicing stretch warns');
+  ok(!I.buildModel({ chord: 'C7', inversion: '1st', strings: '1-4' }).sections[0].items[0].warning, 'drop 2 has no stretch warning');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

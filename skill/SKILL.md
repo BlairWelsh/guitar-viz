@@ -13,7 +13,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.3/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.4/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
@@ -26,7 +26,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 - `notation: 'aug'` on **every** spec: Scotty's number system (root written **1**, ♯4 when the 5 is also there, ♭5 when it replaces it, 9/11/13 in chord extensions).
 - `labels`: `'aug'` (= intervals in Scotty's notation) for most lessons, `'notes'` for note-name lessons, `'off'` for most quizzes.
 - `numbering: 'aug'` on every scale spec: Scotty's Box numbers (1–12). It also switches on `notation: 'aug'` and Scotty's degree colours (pass `colours: 'theme'` for the plain look).
-- With `notation: 'aug'` the labels default to Scotty's intervals (quizzes stay unlabelled).
+- With `notation: 'aug'` the labels default to Scotty's intervals (quizzes stay unlabelled), and every scale view (Boxes and full neck) uses Scotty's degree colours.
 
 ## Choosing the spec
 
@@ -36,6 +36,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 |---|---|
 | A chord | `{ chord: 'Am', labels: 'aug' }` |
 | A chord in a Form | `{ chord: 'C', shape: 'A', labels: 'aug' }` → titled "C · A form" (forms: open, E, A, C, G, D) |
+| A chord in a given Form or spot | With no `shape`/`position` the library picks a low, playable voicing (no Form named if it isn't one of the five). Pass `shape` for a Form lesson |
 | A chord voiced up the neck | `{ chord: 'G7', position: 10, labels: 'aug' }` |
 | A specific voicing from a song or the course | `{ chord: 'C6', frets: 'x32210', notation: 'aug' }` (low E first, x = muted) |
 | A progression | `{ chords: ['C', 'Am', 'F', 'G'], labels: 'aug' }` |
@@ -45,7 +46,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 | The chords in a key (numerals + a scale for each) | `{ key: 'D', mode: 'minor', notation: 'aug' }` (add `sevenths: true` for 7th chords) |
 | A progression by numerals | `{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'], notation: 'aug' }` → Dm, C, B♭ |
 | Part of a chord (fills, fingerpicking) | `{ chord: 'F', shape: 'E', strings: '1-4', labels: 'aug' }` → xx3211 |
-| A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings). Closed, movable shapes by default; add `position: 8` to move it up the neck, `open: true` to allow open strings |
+| A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings). Closed, movable shapes by default; add `position: 8` to move it up the neck, `open: true` to allow open strings. A closed shape at fret 10+ is captioned with its open-string version |
 | A 7th-chord inversion | `{ chord: 'C7', inversion: '3rd', strings: '2-5', labels: 'aug' }`: 4-note chords (7, maj7, m7, m7♭5, 6, dim7…) need a 4-string set (`'1-4'`, `'2-5'`, `'3-6'`) and take root, 1st, 2nd or 3rd. Drop 2 shapes (the usual 4-string inversions; `voicing: 'close'` for close voicings). Several inversions of one chord in `chords` are ordered up the neck |
 | An interval quiz | `{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }` (optional `near: { string: 6, fret: 5 }`) |
 | A note-name quiz | `{ quiz: 'note', root: 'C', ask: ['3', '5'], notation: 'aug' }` |
