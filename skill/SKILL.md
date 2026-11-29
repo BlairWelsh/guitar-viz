@@ -13,7 +13,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.2/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.3/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
@@ -46,6 +46,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 | A progression by numerals | `{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'], notation: 'aug' }` → Dm, C, B♭ |
 | Part of a chord (fills, fingerpicking) | `{ chord: 'F', shape: 'E', strings: '1-4', labels: 'aug' }` → xx3211 |
 | A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings). Closed, movable shapes by default; add `position: 8` to move it up the neck, `open: true` to allow open strings |
+| A 7th-chord inversion | `{ chord: 'C7', inversion: '3rd', strings: '2-5', labels: 'aug' }`: 4-note chords (7, maj7, m7, m7♭5, 6, dim7…) need a 4-string set (`'1-4'`, `'2-5'`, `'3-6'`) and take root, 1st, 2nd or 3rd. Drop 2 shapes (the usual 4-string inversions; `voicing: 'close'` for close voicings). Several inversions of one chord in `chords` are ordered up the neck |
 | An interval quiz | `{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }` (optional `near: { string: 6, fret: 5 }`) |
 | A note-name quiz | `{ quiz: 'note', root: 'C', ask: ['3', '5'], notation: 'aug' }` |
 

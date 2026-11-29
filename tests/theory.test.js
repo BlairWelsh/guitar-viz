@@ -363,5 +363,47 @@ const keyD = I.buildModel({ key: 'D', mode: 'minor' }).sections[0].items;
 ok(keyD.every((d) => d.kind === 'chord' && d.sub), 'key chords carry a scale caption');
 ok(I.buildModel({ quiz: 'interval', root: 'A', ask: ['5'], notation: 'aug' }).isQuiz === true, 'quiz specs are flagged so labels stay off');
 
+section('v0.3.3: 4-note chord inversions (drop 2 on 4-string sets)');
+{
+  const ROOTS12 = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const OPENP = [4, 9, 2, 7, 11, 4]; // E A D G B e
+  let n4 = 0;
+  for (const r of ROOTS12) for (const q of ['7', 'maj7', 'm7', 'm7b5', '6', 'm6', 'dim7', 'mmaj7']) for (const strs of ['1-4', '2-5', '3-6']) ['root', '1st', '2nd', '3rd'].forEach((inv, k) => {
+    const c = GV.parseChord(r + q);
+    let fr; try { fr = I.triadVoicing(c, { inversion: inv, strings: strs }); } catch (e) { fail(`${r + q} ${inv} on ${strs}: ${e.message}`); return; }
+    const used = fr.map((f, s) => f === null ? null : { s, f }).filter(Boolean);
+    const pcs = used.map((u) => (OPENP[u.s] + u.f) % 12);
+    const tones = c.intervals.map((i) => (c.root + i) % 12);
+    ok(used.length === 4, `${r + q} ${inv} ${strs}: 4 strings`);
+    ok(tones.every((t) => pcs.includes(t)) && pcs.every((p) => tones.includes(p)), `${r + q} ${inv} ${strs}: all four tones`);
+    ok(pcs[0] === tones[k], `${r + q} ${inv} ${strs}: bass is tone ${k + 1}`);
+    const pitches = used.map((u) => OPENP[u.s] + [40, 45, 50, 55, 59, 64][u.s] - OPENP[u.s] + u.f);
+    ok(pitches.every((p, i) => i === 0 || p > pitches[i - 1]), `${r + q} ${inv} ${strs}: ascending`);
+    const fs = used.map((u) => u.f);
+    ok(Math.max(...fs) - Math.min(...fs) <= 4, `${r + q} ${inv} ${strs}: span ≤ 4`);
+    ok(!fs.includes(0), `${r + q} ${inv} ${strs}: closed`);
+    n4++;
+  });
+  console.log(`  (${n4} four-note inversions checked)`);
+  ok(I.triadVoicing(GV.parseChord('Cmaj7'), { inversion: 'root', strings: '2-5' }).join() === ',3,5,4,5,', 'Cmaj7 drop 2 on 2-5 is x3545x');
+  ok(I.triadVoicing(GV.parseChord('C7'), { inversion: 'root', strings: '2-5' }).join() === ',3,5,3,5,', 'C7 drop 2 on 2-5 is x3535x');
+  const throws = (spec, re, msg) => { try { I.buildModel(spec); fail(msg + ' did not throw'); } catch (e) { ok(re.test(e.message), `${msg}: ${e.message}`); } };
+  throws({ chord: 'C7', inversion: '1st', strings: '2-4' }, /4 strings/, 'C7 on 3 strings');
+  throws({ chord: 'Cmaj7', triad: true, strings: '1-3' }, /4 strings/, 'Cmaj7 triad on 3 strings');
+  throws({ chord: 'C', inversion: '3rd', strings: '1-3' }, /no 3rd inversion/, 'triad 3rd inversion');
+  throws({ chord: 'C9', inversion: 'root', strings: '1-4' }, /3- and 4-note/, 'C9 inversion');
+  ok(I.buildModel({ chord: 'C7', inversion: '3rd', strings: '1-4' }).sections[0].items[0].title === 'C7 · 3rd inversion', '3rd inversion title');
+  ok(I.buildModel({ chord: 'C7', inversion: 'root' }).sections[0].items[0].notes.length === 4, '4-note chords default to strings 1-4');
+  const cl = I.triadVoicing(GV.parseChord('C7'), { inversion: 'root', strings: '1-4', voicing: 'close' }).filter((f) => f !== null);
+  ok(cl.join() === '10,9,8,6', `voicing:close gives the close shape: ${cl}`);
+  const grp = I.buildModel({ chords: [{ chord: 'C', inversion: '2nd', strings: '2-4' }, { chord: 'C', inversion: 'root', strings: '2-4' }, { chord: 'C', inversion: '1st', strings: '2-4' }] }).sections[0].items;
+  const lows = grp.map((d) => Math.min(...d.notes.map((x) => x.f)));
+  ok(lows.every((l, i) => i === 0 || l >= lows[i - 1]), `inversion group reads up the neck: ${lows}`);
+  const given = I.buildModel({ order: 'given', chords: [{ chord: 'C', inversion: '1st', strings: '2-4' }, { chord: 'C', inversion: 'root', strings: '2-4' }] }).sections[0].items;
+  ok(given[0].title === 'C · 1st inversion', "order:'given' keeps the order");
+  const mixed = I.buildModel({ chords: [{ chord: 'G', inversion: '1st', strings: '2-4' }, { chord: 'C', inversion: 'root', strings: '2-4' }] }).sections[0].items;
+  ok(mixed[0].chordName === 'G', 'different chords keep their order');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

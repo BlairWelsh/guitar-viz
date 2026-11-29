@@ -1,8 +1,8 @@
-/*! guitar-viz v0.3.2 | MIT | Cadence-style guitar diagrams for Claude chats */
+/*! guitar-viz v0.3.3 | MIT | Cadence-style guitar diagrams for Claude chats */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.3.2';
+  var VERSION = '0.3.3';
   var NS = 'http://www.w3.org/2000/svg';
   var OPEN = [40, 45, 50, 55, 59, 64]; // MIDI of open strings, index 0 = low E
   var STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -479,21 +479,29 @@
     return nums.map(function (n) { return 6 - n; }).sort(function (a, b) { return a - b; });
   }
 
-  var INVERSIONS = { root: 0, '1st': 1, first: 1, '2nd': 2, second: 2 };
+  var INVERSIONS = { root: 0, '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3 };
+  var INV_NAMES = ['root position', '1st inversion', '2nd inversion', '3rd inversion'];
 
-  // Close-voiced triad on 3 strings: bass note set by the inversion, each higher string the next chord tone up.
+  // Inversions: a 3-note chord on 3 strings (close voicing) or a 4-note chord on 4 strings (drop 2, or
+  // voicing: 'close'). The bass note is set by the inversion; each higher string takes its tone's next note up.
   function triadVoicing(c, spec) {
-    var strs = parseStrings(spec.strings || '1-3');
-    if (strs.length !== 3) throw new Error('A triad needs exactly 3 strings, e.g. strings: "1-3"');
+    var tones = c.intervals.map(function (i) { return (c.root + i) % 12; }).filter(function (p, i, a) { return a.indexOf(p) === i; });
+    var n = tones.length, nm = prettyName(c.name);
+    if (n < 3 || n > 4) throw new Error('Inversions work for 3- and 4-note chords; ' + nm + ' has ' + n + ' notes');
+    var strs = parseStrings(spec.strings || (n === 3 ? '1-3' : '1-4'));
+    if (strs.length !== n) throw new Error(n === 4
+      ? nm + ' has 4 notes, so its inversions need 4 strings, e.g. strings: "1-4", "2-5" or "3-6" (use the plain triad for 3 strings)'
+      : 'A triad needs exactly 3 strings, e.g. strings: "1-3"');
     var inv = INVERSIONS[String(spec.inversion || 'root').toLowerCase()];
-    if (inv === undefined) throw new Error('inversion must be root, 1st or 2nd');
-    var tri = c.intervals.slice(0, 3).map(function (i) { return (c.root + i) % 12; });
-    var order = tri.slice(inv).concat(tri.slice(0, inv));
+    if (inv === undefined || inv >= n) throw new Error('inversion must be root, 1st, 2nd' + (n === 4 ? ' or 3rd' : ' (a triad has no 3rd inversion)'));
+    var close = n === 3 || spec.voicing === 'close';
+    // 4-note chords default to drop 2 (the playable 4-string inversion): bass, then the tones 2, 3 and 1 steps above it.
+    var order = close ? tones.slice(inv).concat(tones.slice(0, inv)) : [0, 2, 3, 1].map(function (k) { return tones[(inv + k) % 4]; });
     var cands = [];
     for (var f0 = 0; f0 <= 15; f0++) {
       if ((OPEN[strs[0]] + f0) % 12 !== order[0]) continue;
       var prev = OPEN[strs[0]] + f0, frets = [f0], okay = true;
-      for (var j = 1; j < 3; j++) {
+      for (var j = 1; j < n; j++) {
         var p = prev + 1; while (p % 12 !== order[j]) p++;
         var f = p - OPEN[strs[j]];
         if (f < 0 || f > 17) { okay = false; break; }
@@ -501,14 +509,18 @@
       }
       if (!okay) continue;
       var span = Math.max.apply(null, frets) - Math.min.apply(null, frets);
-      if (span <= 4) cands.push(frets);
+      if (span <= (close && n === 4 ? 6 : 4)) cands.push(frets);
     }
     // Closed, movable shapes unless open strings are asked for (or no closed shape exists).
     var closed = cands.filter(function (fr) { return fr.indexOf(0) < 0; });
     if (!spec.open && closed.length) cands = closed;
-    if (!cands.length) throw new Error('No playable ' + c.name + ' triad on strings ' + spec.strings);
+    if (!cands.length) throw new Error('No playable ' + nm + ' ' + INV_NAMES[inv] + ' on strings ' + (spec.strings || ''));
     var lo = function (fr) { return Math.min.apply(null, fr); };
-    var pick = spec.position != null ? cands.slice().sort(function (a, b) { return Math.abs(lo(a) - spec.position) - Math.abs(lo(b) - spec.position); })[0] : cands[0];
+    var spanOf = function (fr) { return Math.max.apply(null, fr) - lo(fr); };
+    // Prefer the tightest shapes; then the one nearest `position`, else the lowest.
+    var best = Math.min.apply(null, cands.map(spanOf));
+    var tight = cands.filter(function (fr) { return spanOf(fr) <= Math.max(best, 4); });
+    var pick = spec.position != null ? tight.slice().sort(function (a, b) { return Math.abs(lo(a) - spec.position) - Math.abs(lo(b) - spec.position); })[0] : tight[0];
     var out = [null, null, null, null, null, null];
     strs.forEach(function (s, i) { out[s] = pick[i]; });
     return out;
@@ -522,7 +534,7 @@
       warning = checkVoicing(frets, c);
     } else if (spec.triad || spec.inversion) {
       frets = triadVoicing(c, spec); shape = 'triad';
-      part = spec.inversion && INVERSIONS[String(spec.inversion).toLowerCase()] ? spec.inversion + ' inversion' : 'root position';
+      part = INV_NAMES[INVERSIONS[String(spec.inversion || 'root').toLowerCase()]];
     } else {
       var v = voicing(spec.chord, spec); frets = v.frets; shape = v.shape;
       if (spec.strings) {
@@ -669,6 +681,11 @@
         var dup = items.filter(function (o) { return o.chordName === d.chordName; }).length > 1;
         if (dup && d.title === prettyName(d.chordName)) d.title = prettyName(d.chordName) + ' · ' + FORM_LABEL(d.shape);
       });
+      // Inversions of one chord on one string set read up the neck, lowest first (unless order: 'given').
+      if (spec.order !== 'given' && items.length > 1 && items.every(function (d) { return d.shape === 'triad' && d.chordName === items[0].chordName; })) {
+        var lowF = function (d) { return Math.min.apply(null, d.notes.map(function (x) { return x.f; })); };
+        items = items.map(function (d, i) { return [d, i]; }).sort(function (a, b) { return lowF(a[0]) - lowF(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+      }
       m.sections.push({ items: items });
       m.playMode = 'chords';
       m.defaults = { land: false, lab: 0 };

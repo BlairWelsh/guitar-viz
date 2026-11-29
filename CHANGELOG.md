@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.3
+
+Fixes
+- A 4-note chord (C7, maj7, m7…) asked for on 3 strings now errors ("needs 4 strings") instead of silently dropping a tone under a 7th-chord title. Chords with 5+ notes and a triad's "3rd inversion" error too.
+
+New
+- 4-note chord inversions on 4-string sets (`strings: '1-4' | '2-5' | '3-6'`): root, 1st, 2nd and 3rd (Lesson 28). Drop 2 voicings by default (e.g. Cmaj7 x3545x); `voicing: 'close'` for close voicings. Default string set is 1-4.
+- Several inversions of one chord in `chords` are ordered up the neck, lowest first (`order: 'given'` keeps the order you wrote).
+
 ## v0.3.2
 
 Fixes
