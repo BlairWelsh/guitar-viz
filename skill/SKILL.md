@@ -13,7 +13,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.2.0/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.0/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
@@ -41,10 +41,23 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 | One Box | `{ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', labels: 'aug' }` |
 | The five Form boxes of a scale | `{ scale: 'minor pentatonic', key: 'A', numbering: 'aug', labels: 'aug', views: ['boxes'] }` |
 | A scale across the neck | `{ scale: 'major', key: 'G', views: ['full'], labels: 'aug' }` |
+| The chords in a key (numerals + a scale for each) | `{ key: 'D', mode: 'minor', notation: 'aug' }` (add `sevenths: true` for 7th chords) |
+| A progression by numerals | `{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'] }` → Dm, C, B♭ |
+| Part of a chord (fills, fingerpicking) | `{ chord: 'F', shape: 'E', strings: '1-4', labels: 'aug' }` → xx3211 |
+| A triad inversion | `{ chord: 'C', inversion: '1st', strings: '2-4', labels: 'aug' }` (root, 1st, 2nd; any 3 strings) |
+| An interval quiz | `{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }` (optional `near: { string: 6, fret: 5 }`) |
+| A note-name quiz | `{ quiz: 'note', root: 'C', ask: ['3', '5'] }` |
 
 Scales: `major` (alias `ionian`), `natural minor` (alias `aeolian`, `minor`), `major pentatonic`, `minor pentatonic`, `blues` (1 ♭3 4 ♯4 5 ♭7), **`aug blues`** (Scotty's: 1 ♭3 4 ♯4 5 ♭7 7, use this for his blues lessons), `major blues`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`, `harmonic minor`, `melodic minor`.
 
 Chord types: major, m, 7, maj7, m7, 6, m6, 6/9, m6/9, 9, m9, maj9, 11, m11, 13, m13, 13♭9, 7♯9, 7♭9, 7♯5, 7♭5, 9♯5, 9♭5, sus2, sus4, 7sus4, add9, dim, dim7, m7♭5, aug, m(maj7) (also `Cm/maj7`), m(maj9), 5. Slash chords like `C/G` are accepted.
+
+## Keys
+
+- Modes: `major`, `minor` (natural), `harmonic minor`, `melodic minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`.
+- Numerals: case sets the quality (`V` major, `v` minor); `°` dim, `+` aug, `7`, `maj7`, `ø7`, `°7`. In a minor key `V` / `V7` gives the major V (harmonic minor), as Scotty teaches. With no ♭/♯ the root is the key's own degree; `bVII`, `bIII`, `#iv°` borrow from the major scale.
+- Each chord is captioned with the scale that fits it (e.g. "C mixolydian" over VII in D minor): useful for "which scale over this chord".
+- `GV.key('D', 'minor')` returns the list as data if you just need it in text.
 
 ## Scotty's Box numbers (numbering: 'aug')
 
@@ -79,6 +92,10 @@ warnings: none
 
 Without a code tool, double-check string/fret maths by hand: you can't see the rendered diagram.
 
+## Scotty's colours
+
+`colours: 'degrees'` colours each note by its scale degree in Scotty's rainbow order (1 terracotta-red, 2 orange, 3 ochre-yellow, 4 sage, 5 sky, 6 indigo, 7 violet); ♭/♯ notes keep their degree's colour. The 1-3-5 triad reads as the primary colours. Use it for scale Boxes and when soloing over chords (landing on 1-3-5). Quiz notes stay neutral until revealed, so colour never gives an answer away.
+
 ## Interval strip
 
 Add `strip: true` when the lesson is about **what a chord or scale is made of**: chord construction ("a 7th chord adds the ♭7"), comparing qualities (A6 vs Am6), intervals, or a scale's formula. Twelve boxes (1 to 7) above the diagram, used intervals lit; Blair can tap a box to hear root → interval and see it on the neck. Only when every diagram shares one root. Leave it off for plain "how to play X" answers.
@@ -91,4 +108,6 @@ Add `strip: true` when the lesson is about **what a chord or scale is made of**:
 
 ## Quizzes
 
-Show the context notes normally and the asked-about notes as `as: 'quiz'`, usually with `labels: 'off', notation: 'aug'` (the root still shows "1" as a reference point). Ask the question in your reply. Blair taps to check; don't reveal answers in text unless he asks.
+**Prefer the generator**: `{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }` places each asked note correctly (nearest to the root), hides it as "?", and draws a line from the root whose interval name appears when tapped. `quiz: 'note'` reveals note names instead. Only hand-place quiz notes for things the generator can't express, and check them with `GV.describe`.
+
+Ask the question in your reply. Blair taps to check; don't reveal answers in text unless he asks.

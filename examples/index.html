@@ -73,6 +73,14 @@
     ['v0.2 · Forms named, open-string roots coloured', { chords: ['Am', { chord: 'Am', shape: 'C' }, { chord: 'Am', shape: 'E' }, { chord: 'Am', shape: 'A' }] }],
     ['v0.2 · New chord types', { chords: ['C6/9', 'Cm9', 'C7#9', 'C13'], labels: 'intervals' }],
     ['v0.2 · D minor spelt with flats', { root: 'Dm', labels: 'notes', neck: { from: 1, to: 5 }, notes: [{ string: 5, fret: 1 }, { string: 4, fret: 0 }, { string: 4, fret: 3 }, { string: 3, fret: 2 }] }],
+    ['v0.3 · Key: D minor, its chords and a scale for each', { key: 'D', mode: 'minor', notation: 'aug' }],
+    ['v0.3 · Progression by numerals: i–VII–VI in D minor', { key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'] }],
+    ['v0.3 · Partial voicing: F (E form) on strings 1-4', { chord: 'F', shape: 'E', strings: '1-4', labels: 'aug' }],
+    ['v0.3 · Triad inversions on strings 2-4', { chords: [{ chord: 'C', triad: true, inversion: 'root', strings: '2-4' }, { chord: 'C', inversion: '1st', strings: '2-4' }, { chord: 'C', inversion: '2nd', strings: '2-4' }], labels: 'aug' }],
+    ['v0.3 · Interval quiz (library places the notes)', { quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], notation: 'aug' }],
+    ['v0.3 · Scotty colours: A minor pentatonic Box 5 + strip', { scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', labels: 'aug', colours: 'degrees', strip: true }],
+    ['v0.3 · Scotty colours: G major across the neck', { scale: 'major', key: 'G', views: ['full'], labels: 'aug', colours: 'degrees' }],
+    ['v0.3 · Barre bars', { chords: ['F', 'Bb', 'Bm', { chord: 'G7', position: 10 }] }],
     ['Error handling (bad chord name)', { chord: 'Cblah' }]
   ];
   const root = document.getElementById('examples');

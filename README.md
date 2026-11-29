@@ -8,7 +8,7 @@ One file, no dependencies, no build step. Claude passes JSON; the library works 
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.2.0/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.0/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C' });</script>
 ```
 
@@ -16,7 +16,7 @@ Open `examples/index.html` through a local server (`python3 -m http.server`) to 
 
 ## Specs
 
-Pick one of `chord`, `chords`, `scale`, `notes` or `sections`.
+Pick one of `chord`, `chords`, `scale`, `key`, `quiz`, `notes` or `sections`.
 
 ### Chords (computed)
 
@@ -30,6 +30,30 @@ Pick one of `chord`, `chords`, `scale`, `notes` or `sections`.
 
 Chord types: major, m, 7, maj7, m7, 6, m6, 6/9, m6/9, 9, m9, maj9, 11, m11, 13, m13, 13b9, 7#9, 7b9, 7#5, 7b5, 9#5, 9b5, sus2, sus4, 7sus4, dim, dim7, m7b5, aug, add9, mmaj7, mmaj9, 5 (aliases such as `min7`, `M7`, `°`, `ø`, `+`, `m/maj7` work; slash chords like `C/G` too). The 5 and the course's optional tones may be left out of a voicing.
 If `frets` don't spell the named chord, a warning shows under the diagram.
+
+Partial voicings and triads:
+
+```js
+{ chord: 'F', shape: 'E', strings: '1-4' }             // xx3211: the full shape on strings 1-4 only
+{ chord: 'C', inversion: '1st', strings: '2-4' }       // close triad, bass note set by the inversion
+```
+
+### Keys (computed)
+
+```js
+{ key: 'D', mode: 'minor' }                            // 7 chords with numerals, each captioned with its scale
+{ key: 'C', sevenths: true }                           // Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5
+{ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'] }   // Dm C B♭
+```
+
+Modes: major, minor, harmonic minor, melodic minor, dorian, phrygian, lydian, mixolydian, locrian. Numeral case sets major/minor (`V` vs `v`); `°`, `+`, `7`, `maj7`, `ø7`, `°7`; `bVII`-style borrowed chords. `GV.key(key, mode, sevenths)` returns the list as data.
+
+### Quizzes (generated)
+
+```js
+{ quiz: 'interval', root: 'A', ask: ['5', '8', 'b3'], near: { string: 6, fret: 5 } }  // reveal = interval
+{ quiz: 'note', root: 'C', ask: ['3', '5'] }                                          // reveal = note name
+```
 
 ### Scales (computed)
 
@@ -84,15 +108,22 @@ Add `strip: true` to any spec whose diagrams share one root. Twelve small boxes 
 - `scale: 'aug blues'`: 1 ♭3 4 ♯4 5 ♭7 7.
 - Chord captions use "Form": `{ chord: 'C', shape: 'A' }` → "C · A form".
 
+- `colours: 'degrees'`: Scotty's degree colours (1 red … 7 violet, muted to the theme); quiz notes stay neutral until revealed.
+- Box diagrams in AUG numbering draw the full 6-fret window with the index-shift and pinky-shift frets shaded.
+
 ### Text readback
 
 `GV.describe(spec)` returns plain text (works in Node: `require('./guitar-viz.js').describe(spec)`): frets, note names, intervals, hand-placed notes, links and warnings. Use it to check a spec without seeing it.
 
 ### Common options
 
-`title`, `labels: 'off' | 'notes' | 'intervals' | 'aug'`, `notation: 'aug'`, `numbering: 'aug'`, `mode: 'minor'` (note diagrams), `highlightRoot: false`, `orientation: 'portrait' | 'landscape'`, `strip: true`, `accidentals: 'sharp' | 'flat'` (overrides automatic spelling), `toolbar: false`, `audio: false`.
+`title`, `labels: 'off' | 'notes' | 'intervals' | 'aug'`, `notation: 'aug'`, `numbering: 'aug'`, `mode: 'minor'` (note diagrams), `highlightRoot: false`, `orientation: 'portrait' | 'landscape'`, `strip: true`, `accidentals: 'sharp' | 'flat'` (overrides automatic spelling), `colours: 'degrees'`, `toolbar: false`, `audio: false`.
 
 `GV.render` returns `{ play(), stop(), set({ labels, highlightRoot, orientation }) }`.
+
+## Layout
+
+Barre chords draw a barre bar. Full necks number frets 3, 5, 7, 9, 12. Below 500px wide (phones) the drawing reflows: fewer diagrams per row and larger dots.
 
 ## Sound
 

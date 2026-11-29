@@ -204,10 +204,108 @@ ok(I.buildModel({ sections: [{ items: [{ title: 'Target', root: 'A', notes: [{ s
 
 section('describe()');
 const g7d = GV.describe({ chord: 'G7', position: 10 });
-ok(/G7 · (E|A|C|G|D) form · frets .* · notes .* · intervals .*/.test(g7d) && /warnings: none/.test(g7d), `describe G7:\n${g7d}`);
+ok(/G7 · (E|A|C|G|D) form( · barre at fret \d+)? · frets .* · notes .* · intervals .*/.test(g7d) && /warnings: none/.test(g7d), `describe G7:\n${g7d}`);
 const quizD = GV.describe({ root: 'A', notes: [{ string: 6, fret: 5 }, { string: 4, fret: 7, as: 'quiz' }], links: [{ from: { string: 6, fret: 5 }, to: { string: 4, fret: 7 } }] });
 ok(/fret 7 A \(R\) \[quiz\]/.test(quizD) && /: octave/.test(quizD), `describe quiz readback:\n${quizD}`);
 
+
+
+// ------------------------------------------------------------------ v0.3
+
+section('Keys: diatonic chords in every key and mode');
+const expectKeys = {
+  'C major': 'C Dm Em F G Am Bdim', 'A minor': 'Am Bdim C Dm Em F G', 'D minor': 'Dm Edim F Gm Am Bb C',
+  'E dorian': 'Em F#m G A Bm C#dim D', 'D mixolydian': 'D Em F#dim G Am Bm C', 'A harmonic minor': 'Am Bdim Caug Dm E F G#dim',
+  'Bb major': 'Bb Cm Dm Eb F Gm Adim', 'F# major': 'F# G#m A#m B C# D#m E#dim', 'Gb major': 'Gb Abm Bbm Cb Db Ebm Fdim'
+};
+for (const [kk, want] of Object.entries(expectKeys)) {
+  const [key, ...mode] = kk.split(' ');
+  const got = I.keyChords(key, mode.join(' ')).map((c) => c.name).join(' ');
+  ok(got === want, `${kk}: ${got}, expected ${want}`);
+}
+ok(I.keyChords('D', 'minor').map((c) => c.numeral).join(' ') === 'i ii° III iv v VI VII', 'D minor numerals');
+ok(I.keyChords('C', 'major', true).map((c) => c.name).join(' ') === 'Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5', 'C major sevenths');
+ok(I.keyChords('C', 'major').map((c) => c.scale).join(',') === 'C ionian,D dorian,E phrygian,F lydian,G mixolydian,A aeolian,B locrian', 'scale per chord');
+const KEYS12 = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+for (const key of KEYS12) for (const mode of ['major', 'minor', 'dorian', 'mixolydian', 'harmonic minor', 'lydian', 'phrygian', 'locrian', 'melodic minor']) {
+  const kc = I.keyChords(key, mode);
+  ok(kc.length === 7, `${key} ${mode}: 7 chords`);
+  kc.forEach((c) => {
+    let p; try { p = GV.parseChord(c.name); } catch (e) { fail(`${key} ${mode}: ${c.name} doesn't parse`); return; }
+    ok(p.root === c.root, `${key} ${mode} ${c.numeral}: ${c.name} root mismatch`);
+    const scalePcs = I.SCALES[{ major: 'major', minor: 'natural minor' }[mode] || mode].map((i) => (GV.parseChord(key).root + i) % 12);
+    ok(p.pcs.every((x) => scalePcs.includes(x)), `${key} ${mode}: ${c.name} has a note outside the key`);
+    let v; try { v = GV.voicing(c.name); } catch (e) { fail(`${key} ${mode}: ${c.name} has no voicing`); return; }
+    ok(!GV.checkVoicing(v.frets, c.name), `${key} ${mode}: ${c.name} voicing fails check`);
+  });
+}
+
+section('Roman numerals');
+for (const [num, key, mode, want] of [['i', 'D', 'minor', 'Dm'], ['VII', 'D', 'minor', 'C'], ['VI', 'D', 'minor', 'Bb'], ['V', 'A', 'minor', 'E'], ['v', 'A', 'minor', 'Em'],
+  ['V7', 'A', 'minor', 'E7'], ['ii°', 'A', 'minor', 'Bdim'], ['iiø7', 'A', 'minor', 'Bm7b5'], ['I', 'G', 'major', 'G'], ['IV', 'G', 'major', 'C'], ['V7', 'G', 'major', 'D7'],
+  ['Imaj7', 'C', 'major', 'Cmaj7'], ['I7', 'C', 'major', 'Cmaj7'], ['ii7', 'C', 'major', 'Dm7'], ['bVII', 'D', 'mixolydian', 'C'], ['bVII', 'C', 'major', 'Bb'], ['bIII', 'C', 'major', 'Eb'],
+  ['IV', 'E', 'dorian', 'A'], ['i', 'E', 'dorian', 'Em'], ['vii°7', 'A', 'harmonic minor', 'G#dim7'], ['#iv°', 'C', 'major', 'F#dim']]) {
+  let r; try { r = I.resolveNumeral(num, key, mode); } catch (e) { fail(`${num} in ${key} ${mode}: ${e.message}`); continue; }
+  ok(r.name === want, `${num} in ${key} ${mode} = ${r.name}, expected ${want}`);
+}
+const prog = I.buildModel({ key: 'D', mode: 'minor', progression: ['i', 'VII', 'VI'] }).sections[0].items.map((d) => d.title).join(' | ');
+ok(prog === 'i · Dm | VII · C | VI · B♭', `progression titles: ${prog}`);
+
+section('Partial voicings and triad inversions');
+ok(GV.describe({ chord: 'F', shape: 'E', strings: '1-4' }).includes('frets x x 3 2 1 1'), 'F E form strings 1-4 = xx3211');
+let triCount = 0;
+for (const root of KEYS12) for (const q of ['', 'm', 'dim', 'aug']) for (const inv of ['root', '1st', '2nd']) for (const strs of ['1-3', '2-4', '3-5', '4-6']) {
+  const name = root + q, c = GV.parseChord(name);
+  let fr; try { fr = I.triadVoicing(c, { inversion: inv, strings: strs }); } catch (e) { fail(`${name} ${inv} on ${strs}: ${e.message}`); continue; }
+  triCount++;
+  const played = fr.map((f, s) => (f === null ? null : I.OPEN[s] + f)).filter((x) => x !== null);
+  const tri = c.intervals.slice(0, 3).map((i) => (c.root + i) % 12), k = { root: 0, '1st': 1, '2nd': 2 }[inv];
+  const order = tri.slice(k).concat(tri.slice(0, k));
+  ok(played.length === 3 && played.every((p, i) => p % 12 === order[i]), `${name} ${inv} on ${strs}: wrong notes/order`);
+  ok(played[0] < played[1] && played[1] < played[2] && played[2] - played[0] < 12, `${name} ${inv} on ${strs}: not a close voicing`);
+  const fz = fr.filter((f) => f !== null);
+  ok(Math.max(...fz) - Math.min(...fz) <= 4, `${name} ${inv} on ${strs}: too wide`);
+}
+console.log(`  (${triCount} triad voicings checked)`);
+ok(I.buildModel({ chord: 'C', triad: true, inversion: '1st', strings: '2-4' }).sections[0].items[0].title === 'C · 1st inversion', 'triad title');
+
+section('Quiz generator');
+for (const root of KEYS12) {
+  const ask = ['2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7', '8', '9'];
+  let q; try { q = I.quizToNotes({ quiz: 'interval', root, ask }); } catch (e) { fail(`quiz ${root}: ${e.message}`); continue; }
+  const r = q.notes[0], rm = I.OPEN[6 - r.string] + r.fret;
+  ok(rm % 12 === GV.parseChord(root).root, `quiz ${root}: root note wrong`);
+  q.notes.slice(1).forEach((n, i) => {
+    const m = I.OPEN[6 - n.string] + n.fret;
+    ok(m - rm === I.parseInterval(ask[i]).semis, `quiz ${root}: the ${ask[i]} is ${m - rm} semitones up`);
+    ok(n.as === 'quiz', 'quiz notes are hidden');
+  });
+  const keys = q.notes.map((n) => n.string + ':' + n.fret);
+  ok(new Set(keys).size === keys.length, `quiz ${root}: two notes share a position`);
+}
+const qd = GV.describe({ quiz: 'interval', root: 'A', ask: ['5', '8'], near: { string: 6, fret: 5 } });
+ok(/fret 7 E \(5\) \[quiz\]/.test(qd) && /: perfect 5th/.test(qd) && /: octave/.test(qd), `interval quiz readback:\n${qd}`);
+let badNear = false; try { I.quizToNotes({ quiz: 'interval', root: 'A', ask: ['5'], near: { string: 6, fret: 3 } }); } catch (e) { badNear = true; }
+ok(badNear, 'near must be the root');
+
+section('Barre detection');
+for (const [spec, want] of [[{ chord: 'F' }, 1], [{ chord: 'Bb', shape: 'A' }, 1], [{ chord: 'Bm' }, 2], [{ chord: 'C' }, null], [{ chord: 'G7' }, null], [{ chord: 'Fmaj7' }, null], [{ chord: 'Dm7' }, null]]) {
+  const d = I.buildModel(spec).sections[0].items[0];
+  ok((d.barre ? d.barre.f : null) === want, `${JSON.stringify(spec)} barre ${JSON.stringify(d.barre)}, expected ${want}`);
+}
+
+section('Degree colours: order and contrast');
+const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q2) => q2 - p); return (x + 0.05) / (y + 0.05); };
+for (const mode of ['light', 'dark']) I.DEGREE_COLOURS[mode].forEach(([fill, text], i) => {
+  if (i === 0) return; // degree 1 keeps the theme terracotta + cream (the existing root style)
+  ok(ratio(fill, text) >= 4.5, `${mode} degree ${i + 1}: label contrast ${ratio(fill, text).toFixed(2)} < 4.5`);
+});
+for (const mode of ['light', 'dark']) {
+  const [, , , , five, six] = I.DEGREE_COLOURS[mode];
+  ok(Math.abs(lum(five[0]) - lum(six[0])) > 0.15, `${mode}: 5 and 6 must differ clearly in lightness`);
+}
+ok(I.degreeOf('♭3') === 3 && I.degreeOf('9') === 2 && I.degreeOf('13') === 6 && I.degreeOf('8') === 1 && I.degreeOf('♯4') === 4, 'degreeOf');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

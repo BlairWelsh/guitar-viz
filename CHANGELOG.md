@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0
+
+New
+- Keys: `{ key, mode }` shows the 7 diatonic chords with roman numerals, each captioned with the scale that fits it; `sevenths: true`; `progression: ['i','VII','VI']` resolves numerals (major V in minor via `V`, borrowed `bVII`). Modes: major, minor, harmonic/melodic minor, dorian, phrygian, lydian, mixolydian, locrian. `GV.key()` returns the list.
+- Partial voicings: `strings: '1-4'` keeps a shape's notes on those strings.
+- Triad inversions: `inversion: 'root' | '1st' | '2nd'` on any 3 strings.
+- Quiz generator: `quiz: 'interval' | 'note'` with `ask: [...]` places the notes itself.
+- `colours: 'degrees'`: Scotty's rainbow degree colours, theme-matched, ≥4.5:1 label contrast (except the terracotta root), distinct 5 vs 6 in both modes.
+- Barre bars on barre chords; fret numbers 3/5/7/9/12 on full necks; AUG boxes show the 6-fret window with shaded shift frets.
+- Phone layout: below 500px the drawing reflows (fewer per row, bigger dots).
+- Double sharps/flats parse and spell (e.g. B♭♭ in D♭ minor); chord captions use ♭/♯.
+
+Fixes
+- Strip, link labels and warnings stay inside narrow drawings.
+
 ## v0.2.0
 
 Correctness
@@ -28,13 +43,7 @@ New
 - Node export: `require('./guitar-viz.js')`.
 - Samples that can't load fall back to the synth silently.
 
-## Next (v0.3 backlog)
-- `colours: 'degrees'` (Scotty's rainbow, theme-matched).
-- Keys and roman numerals (major, minor, harmonic minor, Dorian, Mixolydian).
-- Partial voicings and triad inversions.
-- Interval quiz generator.
-- Barre bars, inlay dots on the full neck, shaded shift frets.
-- Mobile reflow.
+## Next
 - AUG Boxes 6, 7, 9, 11, 12 and 7-note scale Boxes from the support-package charts.
 - Playwright visual tests (tests/visual).
 - Later: strumming grid; npm for artifact pages.

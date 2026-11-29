@@ -1,8 +1,8 @@
-/*! guitar-viz v0.2.0 | MIT | Cadence-style guitar diagrams for Claude chats */
+/*! guitar-viz v0.3.0 | MIT | Cadence-style guitar diagrams for Claude chats */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var NS = 'http://www.w3.org/2000/svg';
   var OPEN = [40, 45, 50, 55, 59, 64]; // MIDI of open strings, index 0 = low E
   var STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -19,21 +19,29 @@
 
   function parseNote(str) {
     var s = String(str).trim().replace(/♭/g, 'b').replace(/♯/g, '#');
-    var m = /^([A-Ga-g])([#b]?)(.*)$/.exec(s);
+    var m = /^([A-Ga-g])(##|bb|#|b)?(.*)$/.exec(s);
     if (!m) throw new Error('Unknown note "' + str + '"');
-    var letter = m[1].toUpperCase();
-    var pc = (LETTER[letter] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
-    return { pc: pc, letter: letter, acc: m[2], rest: m[3] };
+    var letter = m[1].toUpperCase(), acc = m[2] || '';
+    var shift = { '': 0, '#': 1, '##': 2, b: -1, bb: -2 }[acc];
+    return { pc: (LETTER[letter] + shift + 12) % 12, letter: letter, acc: acc, rest: m[3] };
   }
 
   function prefersFlat(note, minor) {
-    if (note.acc === 'b') return true;
-    if (note.acc === '#') return false;
+    if (note.acc[0] === 'b') return true;
+    if (note.acc[0] === '#') return false;
     if (minor) return ['D', 'G', 'C', 'F'].indexOf(note.letter) >= 0;
     return note.letter === 'F';
   }
 
   function spell(pc, flat) { return (flat ? FLAT : SHARP)[((pc % 12) + 12) % 12]; }
+
+  // 'Bbm7b5' → 'B♭m7♭5' for display (accidentals in the root and the quality).
+  function prettyName(name) {
+    var m = /^([A-G])(##|bb|#|b)?(.*)$/.exec(String(name));
+    if (!m) return name;
+    var acc = (m[2] || '').replace(/b/g, '♭').replace(/#/g, '♯');
+    return m[1] + acc + m[3].replace(/b(?=\d)/g, '♭').replace(/#(?=\d)/g, '♯');
+  }
 
   // Spell a note from the root's letter and the interval's degree, so the ♭7 of C is B♭ (never A♯)
   // and the 3rd of F♯ is A♯ (never B♭).
@@ -68,6 +76,33 @@
     if (semis < 24) return REL_COMPOUND[semis - 12];
     if (semis === 24) return 'two octaves';
     return relName(semis - 12) + ' + octave';
+  }
+
+  // Scale degree (1-7) of an interval name: '♭3' → 3, '9' → 2, '13' → 6, '8' → 1.
+  function degreeOf(name) {
+    var n = parseInt(String(name).replace(/[♭♯]/g, ''), 10);
+    return n ? ((n - 1) % 7) + 1 : 1;
+  }
+
+  // Interval written as text ('5', 'b3', '♯4', '8', '9', 'R') → semitones above the root.
+  function parseInterval(label) {
+    var s = String(label).trim().replace(/b/g, '♭').replace(/#/g, '♯');
+    if (/^(R|root|1)$/i.test(s)) return { semis: 0, label: '1' };
+    var m = /^([♭♯]*)(\d+)$/.exec(s);
+    if (!m || +m[2] < 1) throw new Error('Unknown interval "' + label + '". Use e.g. 5, ♭3, ♯4, 8, 9');
+    var deg = +m[2], acc = 0;
+    for (var i = 0; i < m[1].length; i++) acc += m[1][i] === '♭' ? -1 : 1;
+    return { semis: [0, 2, 4, 5, 7, 9, 11][(deg - 1) % 7] + 12 * Math.floor((deg - 1) / 7) + acc, label: m[1] + deg };
+  }
+
+  // Scotty's degree colours (rainbow order: 1 red … 7 violet), muted to sit with the theme.
+  // [fill, text] per degree, light then dark. Root keeps the theme terracotta.
+  var DEGREE_COLOURS = {
+    light: [['#B4664A', '#FBF3EC'], ['#C7843A', '#2B2925'], ['#D9B44A', '#2B2925'], ['#7E9C6B', '#2B2925'], ['#86B9DB', '#2B2925'], ['#4A5C8C', '#FBF3EC'], ['#6E5799', '#FBF3EC']],
+    dark: [['#B4664A', '#FBF3EC'], ['#D99A50', '#141312'], ['#E3C25C', '#141312'], ['#93B07F', '#141312'], ['#A6D2EE', '#141312'], ['#6A7DB3', '#141312'], ['#A08BCB', '#141312']]
+  };
+  function degreeVars(mode) {
+    return DEGREE_COLOURS[mode].map(function (c, i) { return '--gv-d' + (i + 1) + ':' + c[0] + ';--gv-t' + (i + 1) + ':' + c[1]; }).join(';');
   }
 
   // ---------------------------------------------------------------- chords
@@ -316,6 +351,75 @@
     return { notes: notes, n: n, w0: w0, verified: pentaFamily && !!AUG_VERIFIED_PENTA[n] };
   }
 
+  // ---------------------------------------------------------------- keys and roman numerals
+
+  var KEY_MODES = { major: 'major', ionian: 'major', minor: 'natural minor', 'natural minor': 'natural minor', aeolian: 'natural minor',
+    'harmonic minor': 'harmonic minor', 'melodic minor': 'melodic minor', dorian: 'dorian', phrygian: 'phrygian',
+    lydian: 'lydian', mixolydian: 'mixolydian', locrian: 'locrian' };
+  var MODE_DISPLAY = { major: 'ionian', 'natural minor': 'aeolian' };
+  var NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  var TRIAD_Q = { '4,7': '', '3,7': 'm', '3,6': 'dim', '4,8': 'aug' };
+  var SEVENTH_Q = { '4,7,11': 'maj7', '4,7,10': '7', '3,7,10': 'm7', '3,6,10': 'm7b5', '3,6,9': 'dim7', '3,7,11': 'mmaj7', '4,8,10': '7#5' };
+
+  // The scale that fits a chord built on degree i: the key's scale rotated to start there.
+  function chordScaleName(ivs, i) {
+    var rot = ivs.map(function (x) { return (x - ivs[i] + 12) % 12; }).sort(function (a, b) { return a - b; }).join(',');
+    var names = ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'natural minor', 'locrian', 'harmonic minor', 'melodic minor'];
+    for (var k = 0; k < names.length; k++) if (SCALES[names[k]].join(',') === rot) return MODE_DISPLAY[names[k]] || names[k];
+    return 'mode ' + (i + 1) + ' of the key';
+  }
+
+  // The 7 diatonic chords of a key (triads, or sevenths).
+  function keyChords(keyName, modeName, sevenths) {
+    var mode = KEY_MODES[String(modeName || 'major').toLowerCase()];
+    if (!mode) throw new Error('Unknown key mode "' + modeName + '". Try: ' + Object.keys(KEY_MODES).join(', '));
+    var k = parseNote(keyName), ivs = SCALES[mode], names = ivNames(ivs, null, mode);
+    var rootNote = { letter: k.letter, acc: k.acc, pc: k.pc };
+    return ivs.map(function (iv, i) {
+      var at = function (j) { var x = ivs[(i + j) % 7] + (i + j >= 7 ? 12 : 0); return x - iv; };
+      var tq = TRIAD_Q[[at(2), at(4)].join(',')];
+      var q = sevenths ? SEVENTH_Q[[at(2), at(4), at(6)].join(',')] : tq;
+      if (q === undefined) q = tq;
+      var rootName = spellIv(rootNote, iv, names[iv]).replace(/♭/g, 'b').replace(/♯/g, '#');
+      var num = /^m|dim/.test(tq) ? NUMERALS[i].toLowerCase() : NUMERALS[i];
+      if (!sevenths) num += tq === 'dim' ? '°' : tq === 'aug' ? '+' : '';
+      else num += { maj7: 'maj7', '7': '7', m7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', '7#5': '+7' }[q] || '';
+      return { degree: i + 1, numeral: num, name: rootName + q, root: (k.pc + iv) % 12, quality: q, triad: tq,
+        scale: spellIv(rootNote, iv, names[iv]) + ' ' + chordScaleName(ivs, i) };
+    });
+  }
+
+  // 'i', 'VII', 'V7', 'bVII', 'ii°', 'IVmaj7' in a key → a chord name. Case sets major/minor;
+  // with no accidental the root is the key's own degree, with ♭/♯ it's the major-scale degree moved.
+  function resolveNumeral(text, keyName, modeName) {
+    var m = /^([b♭#♯]?)([ivIV]+)(.*)$/.exec(String(text).trim());
+    if (!m) throw new Error('Unknown roman numeral "' + text + '"');
+    var deg = NUMERALS.indexOf(m[2].toUpperCase());
+    if (deg < 0) throw new Error('Unknown roman numeral "' + text + '"');
+    var upper = m[2] === m[2].toUpperCase(), suffix = m[3];
+    var diat = keyChords(keyName, modeName)[deg];
+    var k = parseNote(keyName), rootPc = diat.root, rootName = diat.name.slice(0, diat.name.length - diat.triad.length);
+    if (m[1]) {
+      var majNames = ivNames(SCALES.major);
+      var semis = (SCALES.major[deg] + (/[b♭]/.test(m[1]) ? -1 : 1) + 12) % 12;
+      rootPc = (k.pc + semis) % 12;
+      var nm = spellIv({ letter: k.letter, acc: k.acc, pc: k.pc }, semis, (/[b♭]/.test(m[1]) ? '♭' : '♯') + majNames[SCALES.major[deg]].replace(/[♭♯]/g, ''));
+      rootName = nm.replace(/♭/g, 'b').replace(/♯/g, '#');
+    }
+    var triad = /°|o$|dim/.test(suffix) ? 'dim' : /\+|aug/.test(suffix) ? 'aug' : upper ? '' : (diat.triad === 'dim' && !m[1] ? 'dim' : 'm');
+    var rest = suffix.replace(/°|dim|\+|aug/g, '');
+    var q;
+    if (!rest) q = triad;
+    else if (rest === '7') q = triad === 'dim' ? (/°7/.test(suffix) ? 'dim7' : 'm7b5') : triad === 'm' ? 'm7' : triad === 'aug' ? '7#5' :
+      (keyChords(keyName, modeName, true)[deg].quality === 'maj7' && !m[1] ? 'maj7' : '7');
+    else if (/^(maj7|M7|Δ7?)$/.test(rest)) q = triad === 'm' ? 'mmaj7' : 'maj7';
+    else if (/^ø7?$/.test(rest)) q = 'm7b5';
+    else q = (triad === 'm' ? 'm' : '') + rest;
+    var name = rootName + q;
+    parseChord(name); // validate
+    return { numeral: String(text).trim(), name: name, root: rootPc };
+  }
+
   // ---------------------------------------------------------------- model
 
   function toStringIndex(v) {
@@ -335,24 +439,92 @@
 
   var FORM_LABEL = function (shape) { return shape === 'open' ? 'open' : shape + ' form'; };
 
+  // '1-4', '2,3,4', [1,2,3] (guitarist numbering, 1 = high e) → string indexes, low E first.
+  function parseStrings(v) {
+    var nums = [];
+    if (Array.isArray(v)) nums = v.map(Number);
+    else String(v).split(',').forEach(function (part) {
+      var r = part.split('-').map(Number);
+      if (r.length === 2) for (var i = Math.min(r[0], r[1]); i <= Math.max(r[0], r[1]); i++) nums.push(i); else nums.push(r[0]);
+    });
+    if (!nums.length || nums.some(function (n) { return !(n >= 1 && n <= 6); })) throw new Error('strings must be 1 (high e) to 6 (low E), e.g. "1-4"');
+    return nums.map(function (n) { return 6 - n; }).sort(function (a, b) { return a - b; });
+  }
+
+  var INVERSIONS = { root: 0, '1st': 1, first: 1, '2nd': 2, second: 2 };
+
+  // Close-voiced triad on 3 strings: bass note set by the inversion, each higher string the next chord tone up.
+  function triadVoicing(c, spec) {
+    var strs = parseStrings(spec.strings || '1-3');
+    if (strs.length !== 3) throw new Error('A triad needs exactly 3 strings, e.g. strings: "1-3"');
+    var inv = INVERSIONS[String(spec.inversion || 'root').toLowerCase()];
+    if (inv === undefined) throw new Error('inversion must be root, 1st or 2nd');
+    var tri = c.intervals.slice(0, 3).map(function (i) { return (c.root + i) % 12; });
+    var order = tri.slice(inv).concat(tri.slice(0, inv));
+    var cands = [];
+    for (var f0 = 0; f0 <= 15; f0++) {
+      if ((OPEN[strs[0]] + f0) % 12 !== order[0]) continue;
+      var prev = OPEN[strs[0]] + f0, frets = [f0], okay = true;
+      for (var j = 1; j < 3; j++) {
+        var p = prev + 1; while (p % 12 !== order[j]) p++;
+        var f = p - OPEN[strs[j]];
+        if (f < 0 || f > 17) { okay = false; break; }
+        frets.push(f); prev = p;
+      }
+      if (!okay) continue;
+      var span = Math.max.apply(null, frets) - Math.min.apply(null, frets);
+      if (span <= 4) cands.push(frets);
+    }
+    if (!cands.length) throw new Error('No playable ' + c.name + ' triad on strings ' + spec.strings);
+    var lo = function (fr) { return Math.min.apply(null, fr); };
+    var pick = spec.position != null ? cands.slice().sort(function (a, b) { return Math.abs(lo(a) - spec.position) - Math.abs(lo(b) - spec.position); })[0] : cands[0];
+    var out = [null, null, null, null, null, null];
+    strs.forEach(function (s, i) { out[s] = pick[i]; });
+    return out;
+  }
+
   function chordDiagram(item, size) {
     var spec = typeof item === 'string' ? { chord: item } : item;
-    var c = parseChord(spec.chord), frets, warning = null, shape = 'custom';
+    var c = parseChord(spec.chord), frets, warning = null, shape = 'custom', part = '';
     if (spec.frets != null) {
       frets = parseFrets(spec.frets);
       warning = checkVoicing(frets, c);
+    } else if (spec.triad || spec.inversion) {
+      frets = triadVoicing(c, spec); shape = 'triad';
+      part = spec.inversion && INVERSIONS[String(spec.inversion).toLowerCase()] ? spec.inversion + ' inversion' : 'root position';
     } else {
       var v = voicing(spec.chord, spec); frets = v.frets; shape = v.shape;
+      if (spec.strings) {
+        // Partial voicing: keep the full shape's notes on the chosen strings only (e.g. F E form, strings 1-4 → xx3211).
+        var keep = parseStrings(spec.strings);
+        frets = frets.map(function (f, s) { return keep.indexOf(s) >= 0 ? f : null; });
+        part = 'strings ' + spec.strings;
+        var w0 = checkVoicing(frets, c);
+        if (w0 && /root/.test(w0)) warning = c.name + ': ' + w0; // a partial shape may drop the 5, but say if it loses the root
+      }
     }
     var notes = [], muted = [];
     frets.forEach(function (f, s) { if (f === null) muted.push(s); else notes.push({ s: s, f: f }); });
+    if (!notes.length) throw new Error(c.name + ': no notes left on strings ' + spec.strings);
     var w = windowFor(notes.map(function (n) { return n.f; }));
-    var title = spec.title || (spec.shape && spec.shape !== 'open' ? c.name + ' · ' + FORM_LABEL(spec.shape) : c.name);
+    var title = spec.title || [prettyName(c.name), spec.shape && spec.shape !== 'open' && shape !== 'triad' ? FORM_LABEL(spec.shape) : '', part].filter(Boolean).join(' · ');
+    // Barre: the lowest fret covers 3+ adjacent strings and nothing between them is muted, open or lower.
+    var barre = null, fretted = notes.filter(function (n) { return n.f > 0; });
+    if (fretted.length) {
+      var fmin = Math.min.apply(null, fretted.map(function (n) { return n.f; }));
+      var at = fretted.filter(function (n) { return n.f === fmin; }).map(function (n) { return n.s; });
+      var lo = Math.min.apply(null, at), hi = Math.max.apply(null, at);
+      if (at.length >= 2 && hi - lo >= 2) {
+        var solid = true;
+        for (var s = lo; s <= hi; s++) if (frets[s] === null || frets[s] < fmin) solid = false;
+        if (solid) barre = { f: fmin, from: lo, to: hi };
+      }
+    }
     return {
-      kind: 'chord', title: title, explicitTitle: !!spec.title, chordName: c.name, shape: shape, frets: frets,
+      kind: 'chord', title: title, explicitTitle: !!spec.title, chordName: c.name, shape: shape, frets: frets, barre: barre,
       notes: notes, muted: muted, start: w.start, n: w.n, size: size,
       root: c.root, rootNote: { letter: c.letter, acc: c.acc, pc: c.root }, names: c.names, flat: c.flat,
-      warning: warning ? c.name + ': ' + warning : null
+      warning: warning ? prettyName(c.name) + ': ' + warning : null
     };
   }
 
@@ -381,10 +553,70 @@
     };
   }
 
+  // Interval / note quiz: the library places the notes, so Claude never hand-places them.
+  function quizToNotes(spec) {
+    if (!spec.root) throw new Error('A quiz needs a root, e.g. root: "A"');
+    var r = parseNote(spec.root), near = spec.near || null, s0, f0;
+    if (near) {
+      s0 = toStringIndex(near.string); f0 = +near.fret;
+      if ((OPEN[s0] + f0) % 12 !== r.pc) throw new Error('near: string ' + near.string + ' fret ' + near.fret + ' is not ' + spec.root);
+    } else {
+      s0 = 0; f0 = (r.pc - OPEN[0] % 12 + 12) % 12; if (f0 === 0) f0 = 12;
+    }
+    var rootMidi = OPEN[s0] + f0, used = {}, notes = [{ string: 6 - s0, fret: f0 }], links = [];
+    used[s0 + ':' + f0] = true;
+    (spec.ask || []).forEach(function (a) {
+      var iv = parseInterval(a), target = rootMidi + iv.semis, best = null;
+      for (var s = 0; s < 6; s++) {
+        var f = target - OPEN[s];
+        if (f < 0 || f > 17 || used[s + ':' + f]) continue;
+        var score = Math.abs(f - f0) * 10 + Math.abs(s - s0);
+        if (!best || score < best.score) best = { s: s, f: f, score: score };
+      }
+      if (!best) throw new Error('Can\'t place the ' + a + ' of ' + spec.root + ' near string ' + (6 - s0) + ' fret ' + f0);
+      used[best.s + ':' + best.f] = true;
+      var note = { string: 6 - best.s, fret: best.f, as: 'quiz' };
+      if (spec.quiz === 'interval') note.answer = iv.label === '1' ? '8' : iv.label;
+      notes.push(note);
+      if (spec.quiz === 'interval') links.push({ from: { string: 6 - s0, fret: f0 }, to: { string: 6 - best.s, fret: best.f } });
+    });
+    var out = {}; for (var k in spec) out[k] = spec[k];
+    out.notes = notes; out.links = links;
+    if (out.labels === undefined) out.labels = 'off';
+    return out;
+  }
+
   function buildModel(spec) {
     spec = spec || {};
-    var m = { title: spec.title || null, sections: [], playMode: 'run', notation: spec.notation === 'aug' || spec.labels === 'aug' ? 'aug' : 'standard' };
-    if (spec.chord) {
+    if (spec.quiz) {
+      if (spec.quiz !== 'interval' && spec.quiz !== 'note') throw new Error('quiz must be "interval" or "note"');
+      spec = quizToNotes(spec);
+    }
+    var m = { title: spec.title || null, sections: [], playMode: 'run', notation: spec.notation === 'aug' || spec.labels === 'aug' ? 'aug' : 'standard',
+      colours: spec.colours === 'degrees' || spec.colours === 'aug' ? 'degrees' : 'theme' };
+    if (spec.key && !spec.scale && !spec.chord && !spec.chords && !spec.notes) {
+      // A key: its 7 chords with roman numerals, or a progression of numerals resolved in that key.
+      var mode = spec.mode || 'major';
+      var kc = keyChords(spec.key, mode, !!spec.sevenths);
+      var list = spec.progression
+        ? spec.progression.map(function (n) {
+            var r = resolveNumeral(n, spec.key, mode), diat = kc.filter(function (x) { return x.root === r.root; })[0];
+            return { numeral: r.numeral, name: r.name, scale: diat ? diat.scale : null };
+          })
+        : kc;
+      var items = list.map(function (x) {
+        var o = { chord: x.name, title: x.numeral + ' · ' + prettyName(x.name) };
+        if (spec.shape) o.shape = spec.shape;
+        if (spec.position != null) o.position = spec.position;
+        var d = chordDiagram(o, 'box');
+        d.sub = x.scale || null;
+        return d;
+      });
+      m.sections.push({ items: items });
+      if (!m.title) m.title = prettyName(parseNote(spec.key).letter + parseNote(spec.key).acc) + ' ' + (KEY_MODES[String(mode).toLowerCase()] === 'natural minor' ? 'minor' : String(mode).toLowerCase()) + (spec.progression ? '' : ': chords in the key');
+      m.playMode = 'chords';
+      m.defaults = { land: false, lab: 0 };
+    } else if (spec.chord) {
       m.sections.push({ items: [chordDiagram(spec, 'large')] });
       m.title = null; // the chord's own caption is the title
       m.playMode = 'chords';
@@ -395,7 +627,7 @@
       items.forEach(function (d) {
         if (d.explicitTitle || d.shape === 'custom') return;
         var dup = items.filter(function (o) { return o.chordName === d.chordName; }).length > 1;
-        if (dup && d.title === d.chordName) d.title = d.chordName + ' · ' + FORM_LABEL(d.shape);
+        if (dup && d.title === prettyName(d.chordName)) d.title = prettyName(d.chordName) + ' · ' + FORM_LABEL(d.shape);
       });
       m.sections.push({ items: items });
       m.playMode = 'chords';
@@ -413,7 +645,11 @@
       };
       var augDiagram = function (n, size) {
         var b = augBox(k.pc, name, n);
-        return mk(b.notes, size, { start: b.w0 + 1, n: 5 }, 'Box ' + n, 'frets ' + (b.w0 + 1) + '–' + (b.w0 + 4) + (b.verified ? '' : ' · unverified'));
+        // Draw the whole 6-fret window with the index-shift and pinky-shift frets shaded, as in the course charts.
+        var win = b.w0 >= 1 ? { start: b.w0, n: 6 } : { start: 1, n: 5 };
+        var d = mk(b.notes, size, win, 'Box ' + n, 'frets ' + (b.w0 + 1) + '–' + (b.w0 + 4) + (b.verified ? '' : ' · unverified'));
+        d.shade = [b.w0, b.w0 + 5].filter(function (f) { return f >= 1; });
+        return d;
       };
       var libBoxes = scaleBoxes(k.pc, name);
       var libNumber = function (i) { return ((i - libBoxes.rootIndex + libBoxes.length) % libBoxes.length) + 1; };
@@ -446,7 +682,7 @@
       var d = neckDiagram(spec, null);
       d.title = null; // spec.title is the widget title
       m.sections.push({ items: [d] });
-      m.defaults = { land: true, lab: d.root !== null ? 2 : 1 };
+      m.defaults = { land: true, lab: d.hasQuiz ? 0 : d.root !== null ? 2 : 1 };
     } else if (spec.sections) {
       spec.sections.forEach(function (sec) {
         m.sections.push({ title: sec.title, items: sec.items.map(function (it) {
@@ -513,7 +749,9 @@
         var nm = function (n) { var pc = (OPEN[n.s] + n.f) % 12, iv = ivOf(n); return noteName(d, pc) + (iv === null ? '' : ' (' + ivLabel(d, iv, nt) + ')'); };
         if (d.kind === 'chord') {
           var played = d.notes.slice().sort(function (a, b) { return a.s - b.s; });
-          out.push((head || d.chordName) + ' · ' + (d.shape === 'custom' ? 'given frets' : FORM_LABEL(d.shape)) +
+          var formTxt = d.shape === 'custom' ? 'given frets' : d.shape === 'triad' ? '' : FORM_LABEL(d.shape);
+          if (formTxt && (head || '').indexOf(formTxt) >= 0) formTxt = '';
+          out.push((head || d.chordName) + (formTxt ? ' · ' + formTxt : '') + (d.barre ? ' · barre at fret ' + d.barre.f : '') +
             ' · frets ' + d.frets.map(function (f) { return f === null ? 'x' : f; }).join(' ') +
             ' · notes ' + played.map(function (n) { return noteName(d, (OPEN[n.s] + n.f) % 12); }).join(' ') +
             ' · intervals ' + played.map(function (n) { return ivLabel(d, ivOf(n), nt); }).join(' '));
@@ -610,9 +848,9 @@
   // ---------------------------------------------------------------- styles
 
   var CSS = [
-    '.gv{--gv-fg:#2B2925;--gv-ink:#FAF8F3;--gv-tc:#B4664A;--gv-cr:#FBF3EC;--gv-pill:rgba(0,0,0,.06);--gv-off:rgba(0,0,0,.06);--gv-muted:#8a8780;--gv-danger:#A32D2D;--gv-font:var(--font-sans,-apple-system,system-ui,sans-serif);display:block;width:100%}',
-    '[data-mode="dark"] .gv,.gv[data-theme="dark"]{--gv-fg:#E8DFCF;--gv-ink:#141312;--gv-pill:rgba(255,255,255,.07);--gv-off:rgba(255,255,255,.07);--gv-muted:#9c9a92;--gv-danger:#F09595}',
-    '@media (prefers-color-scheme:dark){:root:not([data-mode="light"]) .gv:not([data-theme="light"]){--gv-fg:#E8DFCF;--gv-ink:#141312;--gv-pill:rgba(255,255,255,.07);--gv-off:rgba(255,255,255,.07);--gv-muted:#9c9a92;--gv-danger:#F09595}}',
+    '.gv{--gv-fg:#2B2925;--gv-ink:#FAF8F3;--gv-tc:#B4664A;--gv-cr:#FBF3EC;--gv-pill:rgba(0,0,0,.06);--gv-off:rgba(0,0,0,.06);--gv-muted:#8a8780;--gv-danger:#A32D2D;--gv-font:var(--font-sans,-apple-system,system-ui,sans-serif);' + degreeVars('light') + ';display:block;width:100%}',
+    '[data-mode="dark"] .gv,.gv[data-theme="dark"]{--gv-fg:#E8DFCF;--gv-ink:#141312;--gv-pill:rgba(255,255,255,.07);--gv-off:rgba(255,255,255,.07);--gv-muted:#9c9a92;--gv-danger:#F09595;' + degreeVars('dark') + '}',
+    '@media (prefers-color-scheme:dark){:root:not([data-mode="light"]) .gv:not([data-theme="light"]){--gv-fg:#E8DFCF;--gv-ink:#141312;--gv-pill:rgba(255,255,255,.07);--gv-off:rgba(255,255,255,.07);--gv-muted:#9c9a92;--gv-danger:#F09595;' + degreeVars('dark') + '}}',
     '.gv svg{display:block;width:100%;height:auto;overflow:visible}',
     '.gv .gv-btn,.gv .gv-dot,.gv .gv-hit{cursor:pointer;outline:none}',
     '.gv .gv-btn:focus-visible .gv-ring,.gv .gv-hit:focus-visible{stroke:var(--gv-tc);stroke-width:2}',
@@ -664,9 +902,12 @@
       if (global.console) console.error('guitar-viz:', err);
       return null;
     }
-    var nt = model.notation;
+    var nt = model.notation, degreeMode = model.colours === 'degrees';
     var toolbar = spec.toolbar !== false;
-    var AW = toolbar ? VB_W - TOOL_W - 28 : VB_W;
+    // Narrow hosts (phones) get a narrower drawing so everything renders bigger; reflows on resize.
+    var narrow = false, vbW = VB_W, AW = 0;
+    function setWidth(w) { narrow = w > 0 && w < 500; vbW = narrow ? 420 : VB_W; AW = toolbar ? vbW - TOOL_W - 28 : vbW; }
+    setWidth(host.clientWidth || VB_W);
     var LAB = { off: 0, notes: 1, intervals: 2, aug: 2 };
     var st = {
       root: spec.highlightRoot !== false,
@@ -710,15 +951,33 @@
         if (d.sub) el('text', { x: gx + W / 2, y: oy + 24, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, style: 'fill:var(--gv-muted);font-family:var(--gv-font)' }, layer, d.sub);
       }
       var hit = el('rect', { 'class': 'gv-hit', x: gx - 4, y: gy - 4, width: W + 8, height: H + 8, fill: 'transparent', tabindex: 0, role: 'button', 'aria-label': 'Play ' + (d.title || 'this shape') }, g);
+      // Shaded index-shift / pinky-shift frets (AUG boxes).
+      (d.shade || []).forEach(function (f) {
+        var k = f - d.start; if (k < 0 || k >= d.n) return;
+        el('rect', L ? { x: gx + k * z.FS, y: gy, width: z.FS, height: H } : { x: gx, y: gy + k * z.FS, width: W, height: z.FS }, g).style.fill = 'var(--gv-off)';
+      });
       var line = function (x1, y1, x2, y2) { el('line', { x1: x1, y1: y1, x2: x2, y2: y2, style: 'stroke:' + FG, 'stroke-width': large ? 1.25 : 1.1 }, g); };
       for (var s = 0; s < 6; s++) L ? line(gx, gy + s * z.SS, gx + W, gy + s * z.SS) : line(gx + s * z.SS, gy, gx + s * z.SS, gy + H);
       for (var i = 0; i <= d.n; i++) L ? line(gx + i * z.FS, gy, gx + i * z.FS, gy + H) : line(gx, gy + i * z.FS, gx + W, gy + i * z.FS);
       if (d.start === 1) L ? line(gx + 4, gy, gx + 4, gy + H) : line(gx, gy + 4, gx + W, gy + 4);
       var texts = [];
-      var numCount = large ? d.n : 1;
-      for (var k = 0; k < numCount; k++) {
+      // Fret numbers: every fret on a large diagram, the usual inlay frets on a full neck, else the first fret.
+      var nums = [];
+      for (var k = 0; k < d.n; k++) {
+        var fret = d.start + k;
+        if (large || k === 0 || (d.size === 'full' && [3, 5, 7, 9, 12, 15, 17, 19, 21].indexOf(fret) >= 0)) nums.push(k);
+      }
+      nums.forEach(function (k) {
         var nx = L ? gx + (k + 0.5) * z.FS : gx - (large ? 26 : 18), ny = L ? gy + H + z.r + 10 : gy + (k + 0.5) * z.FS;
-        texts.push(el('text', { x: nx, y: ny, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': z.num, style: 'fill:var(--gv-fg);font-family:var(--gv-font)' }, g, d.start + k));
+        var muted = d.size === 'full' && k > 0;
+        texts.push(el('text', { x: nx, y: ny, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': muted ? z.num - 1 : z.num, style: 'fill:' + (muted ? 'var(--gv-muted)' : 'var(--gv-fg)') + ';font-family:var(--gv-font)' }, g, d.start + k));
+      });
+      // Barre bar under the dots.
+      if (d.barre) {
+        var pa = pos(d, z, gx, gy, d.barre.from, d.barre.f), pb = pos(d, z, gx, gy, d.barre.to, d.barre.f), th = z.r * 1.5;
+        var bx = Math.min(pa[0], pb[0]), by = Math.min(pa[1], pb[1]);
+        el('rect', L ? { x: bx - th / 2, y: by - z.r * 0.2, width: th, height: Math.abs(pb[1] - pa[1]) + z.r * 0.4, rx: th / 2 }
+                     : { x: bx - z.r * 0.2, y: by - th / 2, width: Math.abs(pb[0] - pa[0]) + z.r * 0.4, height: th, rx: th / 2 }, g).style.fill = FG;
       }
       d.muted.forEach(function (s) {
         var p = pos(d, z, gx, gy, s, 0), r = z.r * 0.52;
@@ -753,6 +1012,7 @@
         var place = function (text) {
           var lw = String(text).length * 6.4 + 12, reach = z.r + 6 + Math.abs(dx / dl) * lw / 2 + Math.abs(dy / dl) * 10;
           var mx = pb[0] + dx / dl * reach, my = pb[1] + dy / dl * reach;
+          mx = Math.max(lw / 2 + 2, Math.min(AW - lw / 2 - 2, mx)); // keep the pill inside the drawing
           rect.setAttribute('x', mx - lw / 2); rect.setAttribute('y', my - 10); rect.setAttribute('width', lw);
           tx.setAttribute('x', mx); tx.setAttribute('y', my + 0.5); tx.textContent = text;
         };
@@ -783,7 +1043,7 @@
       if (model.title) { el('text', { x: AW / 2, y: y + 10, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 16, style: 'fill:var(--gv-fg);font-family:var(--gv-font)' }, layer, model.title); y += 34; }
       strip = [];
       if (model.strip) {
-        var S = 26, SG = 4, x0 = (AW - (12 * S + 11 * SG)) / 2;
+        var SG = 4, S = Math.min(26, Math.floor((AW - 11 * SG) / 12)), x0 = (AW - (12 * S + 11 * SG)) / 2;
         for (var i = 0; i < 12; i++) (function (i) {
           var sx = x0 + i * (S + SG);
           var g = el('g', { 'class': 'gv-btn', role: 'button', tabindex: 0, 'aria-label': 'Play the ' + relName(i) + ' from the root', style: 'transform-box:fill-box;transform-origin:center' }, layer);
@@ -813,10 +1073,17 @@
         y += 10;
       });
       model.warnings.forEach(function (w) {
-        el('text', { x: AW / 2, y: y + 6, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 12, style: 'fill:var(--gv-danger);font-family:var(--gv-font)' }, layer, '⚠ ' + w);
-        y += 20;
+        // Wrap long warnings to the drawing width (about 6.4px per character at 12px).
+        var words = ('⚠ ' + w).split(' '), lines = [''], max = Math.floor(AW / 6.4);
+        words.forEach(function (wd) { var cur = lines[lines.length - 1]; if (cur && (cur + ' ' + wd).length > max) lines.push(wd); else lines[lines.length - 1] = cur ? cur + ' ' + wd : wd; });
+        lines.forEach(function (ln) {
+          el('text', { x: AW / 2, y: y + 6, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 12, style: 'fill:var(--gv-danger);font-family:var(--gv-font)' }, layer, ln);
+          y += 17;
+        });
+        y += 3;
       });
-      svg.setAttribute('viewBox', '0 0 ' + VB_W + ' ' + Math.ceil(Math.max(y, toolbar ? 186 : 0)));
+      svg.setAttribute('viewBox', '0 0 ' + vbW + ' ' + Math.ceil(Math.max(y, toolbar ? 186 : 0)));
+      tools.setAttribute('transform', 'translate(' + (vbW - VB_W) + ' 0)');
       paint(false);
     }
 
@@ -837,8 +1104,15 @@
         if (only && o !== only) return;
         var tc = (st.root && isRootDot(o)) || o.as === 'accent' || (o.as === 'quiz' && o.revealed);
         var c = o.c.style, t = o.t.style;
+        // Degree colours (Scotty): fill = the note's degree; unrevealed quiz notes stay neutral so colour can't give the answer.
+        var deg = degreeMode && o.d.root !== null && o.as !== 'ghost' && !(o.as === 'quiz' && !o.revealed)
+          ? degreeOf(o.d.names[(o.pc - o.d.root + 12) % 12]) : 0;
         if (o.as === 'ghost') { c.fill = 'transparent'; c.stroke = FG; c.opacity = 0.45; t.fill = FG; t.opacity = 0.6; }
-        else if (o.open && o.as !== 'quiz') { c.fill = 'transparent'; c.stroke = tc ? 'var(--gv-tc)' : FG; c.strokeWidth = tc ? 2 : 1.25; c.opacity = 1; t.fill = tc ? 'var(--gv-tc)' : FG; }
+        else if (o.open && o.as !== 'quiz') {
+          var ringCol = deg ? 'var(--gv-d' + deg + ')' : tc ? 'var(--gv-tc)' : FG;
+          c.fill = 'transparent'; c.stroke = ringCol; c.strokeWidth = deg || tc ? 2.2 : 1.25; c.opacity = 1; t.fill = deg ? FG : tc ? 'var(--gv-tc)' : FG;
+        }
+        else if (deg) { c.fill = 'var(--gv-d' + deg + ')'; c.stroke = 'none'; c.opacity = 1; t.fill = 'var(--gv-t' + deg + ')'; }
         else { c.fill = tc ? 'var(--gv-tc)' : FG; c.stroke = 'none'; c.opacity = 1; t.fill = tc ? 'var(--gv-cr)' : 'var(--gv-ink)'; }
         var lb = label(o);
         if (lb) {
@@ -848,8 +1122,9 @@
       });
       if (!only) strip.forEach(function (q) {
         var sp = model.strip, isRoot = q.i === 0, lit = isRoot || sp.present[q.i], tc = isRoot && st.root;
-        q.rect.style.fill = tc ? 'var(--gv-tc)' : lit ? FG : 'var(--gv-off)';
-        q.t.style.fill = tc ? 'var(--gv-cr)' : lit ? 'var(--gv-ink)' : 'var(--gv-muted)';
+        var dg = degreeMode && lit ? degreeOf(sp.d.names[q.i]) : 0;
+        q.rect.style.fill = dg ? 'var(--gv-d' + dg + ')' : tc ? 'var(--gv-tc)' : lit ? FG : 'var(--gv-off)';
+        q.t.style.fill = dg ? 'var(--gv-t' + dg + ')' : tc ? 'var(--gv-cr)' : lit ? 'var(--gv-ink)' : 'var(--gv-muted)';
         q.t.style.opacity = lit ? 1 : 0.7;
         q.t.textContent = st.lab === 1 ? noteName(sp.d, sp.root + q.i) : st.lab === 2 ? ivLabel(sp.d, q.i, nt) : '';
       });
@@ -959,6 +1234,16 @@
 
     build();
 
+    // Reflow when the host crosses the phone/desktop width.
+    if (global.ResizeObserver) {
+      var ro = new global.ResizeObserver(function (entries) {
+        var w = entries[0].contentRect.width, was = narrow;
+        setWidth(w);
+        if (narrow !== was) build();
+      });
+      ro.observe(host);
+    }
+
     if (spec.audio !== false) {
       var need = {};
       model.sections.forEach(function (s) { s.items.forEach(function (d) { d.notes.forEach(function (n) { need[OPEN[n.s] + n.f] = 1; }); }); });
@@ -982,12 +1267,14 @@
 
   var GV = {
     version: VERSION, render: render, describe: describe,
+    key: function (key, mode, sevenths) { return keyChords(key, mode, sevenths).map(function (c) { return { numeral: c.numeral, chord: c.name, scale: c.scale }; }); },
     voicing: function (name, opts) { var v = voicing(name, opts); return { frets: v.frets, shape: v.shape }; },
     parseChord: parseChord, checkVoicing: function (frets, name) { return checkVoicing(parseFrets(frets), parseChord(name)); },
     scales: Object.keys(SCALES).concat(Object.keys(SCALE_ALIAS)), chordTypes: Object.keys(QUAL),
     // For tests only; not part of the public API.
     _internal: { buildModel: buildModel, scaleBoxes: scaleBoxes, augBox: augBox, SCALES: SCALES, SHAPES: SHAPES, OPEN_VOICINGS: OPEN_VOICINGS,
-      OPEN: OPEN, parseFrets: parseFrets, spellIv: spellIv, ivNames: ivNames, relName: relName, scaleName: scaleName, AUG_FORM_BOXES: AUG_FORM_BOXES }
+      OPEN: OPEN, parseFrets: parseFrets, spellIv: spellIv, ivNames: ivNames, relName: relName, scaleName: scaleName, AUG_FORM_BOXES: AUG_FORM_BOXES,
+      keyChords: keyChords, resolveNumeral: resolveNumeral, parseInterval: parseInterval, degreeOf: degreeOf, DEGREE_COLOURS: DEGREE_COLOURS, triadVoicing: triadVoicing, quizToNotes: quizToNotes }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = GV;
   if (global) global.GV = GV;
