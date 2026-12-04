@@ -13,10 +13,11 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 
 ```html
 <div id="g"></div>
-<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.4/guitar-viz.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/BlairWelsh/guitar-viz@v0.3.5/guitar-viz.js"></script>
 <script>GV.render('#g', { chord: 'C', labels: 'aug' });</script>
 ```
 
+- This works in **inline chat visuals**. claude.ai artifact pages block the `cdn.jsdelivr.net/gh/` address, so don't use guitar-viz in an artifact page yet (an npm address is coming).
 - One `GV.render` per visual. Use `chords` or `sections` to show several diagrams together; they share one toolbar.
 - Put explanations in your reply text, not inside the visual.
 - The diagram has its own play, root, labels and rotate buttons. Don't add your own controls.
@@ -39,6 +40,7 @@ Make an inline HTML visual containing exactly this, changing only the spec:
 | A chord in a given Form or spot | With no `shape`/`position` the library picks a low, playable voicing (no Form named if it isn't one of the five). Pass `shape` for a Form lesson |
 | A chord voiced up the neck | `{ chord: 'G7', position: 10, labels: 'aug' }` |
 | A specific voicing from a song or the course | `{ chord: 'C6', frets: 'x32210', notation: 'aug' }` (low E first, x = muted) |
+| A slash chord (inversion with a named bass) | `{ chord: 'D/F#', labels: 'aug' }` → 2 x 0 2 3 2. The bass note goes lowest; a warning shows if no playable shape can do it |
 | A progression | `{ chords: ['C', 'Am', 'F', 'G'], labels: 'aug' }` |
 | One Box | `{ scale: 'minor pentatonic', key: 'A', box: 5, numbering: 'aug', labels: 'aug' }` |
 | The five Form boxes of a scale | `{ scale: 'minor pentatonic', key: 'A', numbering: 'aug', labels: 'aug', views: ['boxes'] }` |

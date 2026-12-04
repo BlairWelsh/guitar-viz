@@ -1,6 +1,6 @@
 {
   "name": "guitar-viz",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Cadence-style interactive guitar diagrams (chord boxes, scale boxes, fretboards, intervals, quizzes) for Claude chats and web pages. One file, no dependencies.",
   "main": "guitar-viz.js",
   "browser": "guitar-viz.js",

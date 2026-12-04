@@ -1,8 +1,8 @@
-/*! guitar-viz v0.3.4 | MIT | Cadence-style guitar diagrams for Claude chats */
+/*! guitar-viz v0.3.5 | MIT | Cadence-style guitar diagrams for Claude chats */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.3.4';
+  var VERSION = '0.3.5';
   var NS = 'http://www.w3.org/2000/svg';
   var OPEN = [40, 45, 50, 55, 59, 64]; // MIDI of open strings, index 0 = low E
   var STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -40,7 +40,8 @@
     var m = /^([A-G])(##|bb|#|b)?(.*)$/.exec(String(name));
     if (!m) return name;
     var acc = (m[2] || '').replace('##', '𝄪').replace('bb', '𝄫').replace(/b/g, '♭').replace(/#/g, '♯');
-    return m[1] + acc + m[3].replace(/b(?=\d)/g, '♭').replace(/#(?=\d)/g, '♯');
+    return m[1] + acc + m[3].replace(/b(?=\d)/g, '♭').replace(/#(?=\d)/g, '♯')
+      .replace(/\/([A-G])(##|bb|#|b)?$/, function (_, l, a) { return '/' + l + (a || '').replace('##', '𝄪').replace('bb', '𝄫').replace('b', '♭').replace('#', '♯'); });
   }
 
   // Spell a note from the root's letter and the interval's degree, so the ♭7 of C is B♭ (never A♯)
@@ -183,7 +184,7 @@
       '6': [0, null, -1, 1, 0, null], m6: [0, null, -1, 0, 0, null], m7b5: [0, null, 0, 0, -1, null],
       dim7: [0, null, -1, 0, -1, null], mmaj7: [0, 2, 1, 0, 0, 0], '9': [0, null, 0, 1, 0, 2],
       '5': [0, 2, 2, null, null, null], '13': [0, null, 0, 1, 2, 2], m13: [0, null, 0, 0, 2, 2],
-      '13b9': [0, null, 0, 1, 2, 1], '7#5': [0, null, 0, 1, 1, 0] } },
+      '13b9': [0, null, 0, 1, 2, 1], '7#5': [0, null, 0, 1, 1, 0], '6/9': [0, -1, -1, -1, 0, 0] } },
     A: { root: 1, q: {
       '': [null, 0, 2, 2, 2, 0], m: [null, 0, 2, 2, 1, 0], '7': [null, 0, 2, 0, 2, 0], m7: [null, 0, 2, 0, 1, 0],
       maj7: [null, 0, 2, 1, 2, 0], sus2: [null, 0, 2, 2, 0, 0], sus4: [null, 0, 2, 2, 3, 0],
@@ -244,6 +245,14 @@
       throw new Error('No built-in ' + (opts.shape ? opts.shape + ' form' : 'shape') + ' for ' + name +
         (have.length ? '. Available forms: ' + have.join(', ') : '') + '. Or pass frets.');
     }
+    if (c.bass != null && c.bass !== c.root) {
+      var sl = slashVoicing(c, cands, opts);
+      if (sl) return { frets: sl.frets, shape: sl.shape, chord: c };
+      var found = opts.shape ? null : searchVoicing(c, opts.position != null ? Math.max(1, opts.position) : 12);
+      if (found) return { frets: found, shape: 'voicing', chord: c };
+      var plain = voicing(name.replace(/\/[^/]*$/, ''), opts);
+      return { frets: plain.frets, shape: plain.shape, chord: c, slashMissed: true };
+    }
     var pick;
     if (opts.position != null) {
       pick = cands.slice().sort(function (a, b) { return Math.abs(lowestFret(a.frets) - opts.position) - Math.abs(lowestFret(b.frets) - opts.position); })[0];
@@ -264,6 +273,55 @@
       if (alt && lowestFret(alt) <= lowestFret(pick.frets) - 3) pick = { frets: alt, shape: 'voicing' };
     }
     return { frets: pick.frets, shape: pick.shape, chord: c };
+  }
+
+  // Slash chord (Lesson 28): put the named bass note on the lowest played string of a shape, muting anything
+  // below it. Try every string as the bass string: replace that string's note, or add it below the shape.
+  function slashVoicing(c, cands, opts) {
+    // Shapes in the usual order (asked-for shape/position first, then open, then the lowest E/A Form, then the rest);
+    // the first shape that can take the bass note wins, so D/F# stays the open D with F♯ added below.
+    var lowF = function (cd) { return lowestFret(cd.frets); };
+    var order = cands.slice().sort(function (a, b) {
+      if (opts.position != null) return Math.abs(lowF(a) - opts.position) - Math.abs(lowF(b) - opts.position);
+      var ra = a.shape === 'open' ? 0 : a.shape === 'E' || a.shape === 'A' ? 1 : 2, rb = b.shape === 'open' ? 0 : b.shape === 'E' || b.shape === 'A' ? 1 : 2;
+      return ra - rb || lowF(a) - lowF(b);
+    });
+    for (var k = 0; k < order.length; k++) { var got = slashOn(c, order[k]); if (got) return got; }
+    return null;
+  }
+  function slashOn(c, cd) {
+    var best = null, bestScore = -1e9;
+    [cd].forEach(function (cd) {
+      var fr0 = cd.frets, fz = fr0.filter(function (f) { return f !== null && f > 0; });
+      var lo = fz.length ? Math.min.apply(null, fz) : 1, hi = fz.length ? Math.max.apply(null, fz) : 1;
+      var low0 = fr0.findIndex(function (f) { return f !== null; });
+      for (var s = 0; s < 5; s++) {
+        var choices = [0];
+        for (var f = Math.max(1, lo - 1); f <= hi + 2; f++) choices.push(f);
+        choices.forEach(function (f) {
+          if ((OPEN[s] + f) % 12 !== c.bass) return;
+          var fr = fr0.map(function (x, i) { return i < s ? null : i === s ? f : x; });
+          var on = fr.filter(function (x) { return x !== null; });
+          if (on.length < 4) return;
+          var ff = on.filter(function (x) { return x > 0; });
+          if (ff.length) {
+            var l = Math.min.apply(null, ff), h = Math.max.apply(null, ff), atL = ff.filter(function (x) { return x === l; }).length;
+            var barre = atL > 1 && fr.every(function (x, i) { return i < s || x === null || x >= l; });
+            var fingers = ff.length - (barre ? atL - 1 : 0);
+            if (h - l > 3 || fingers > 4 || (barre && h - l > 2)) return;
+          }
+          // Every chord tone that isn't optional is still there (the bass may add a non-chord tone, e.g. Am/G).
+          var played = fr.map(function (x, i) { return x === null ? null : (OPEN[i] + x) % 12; }).filter(function (x) { return x !== null; });
+          var missing = c.intervals.some(function (iv) { return c.optional.indexOf(iv) < 0 && played.indexOf((c.root + iv) % 12) < 0; });
+          var extra = played.some(function (p) { return p !== c.bass && c.pcs.indexOf(p) < 0; });
+          if (missing || extra) return;
+          var inner = 0; for (var i = s + 1; i < 6; i++) if (fr[i] === null && fr.slice(i).some(function (x) { return x !== null; })) inner++;
+          var score = on.length * 3 - inner * 2 - (s >= low0 && fr0[s] !== null ? 2 : 0) - Math.abs(s - low0);
+          if (score > bestScore) { bestScore = score; best = { frets: fr, shape: cd.shape }; }
+        });
+      }
+    });
+    return best;
   }
 
   // Brute-force a playable voicing at or below `maxStart`: root in the bass, every required tone, adjacent
@@ -288,7 +346,10 @@
           if (!fr.length || fr.indexOf(start) < 0) return;
           var lo = Math.min.apply(null, fr), atLo = fr.filter(function (f) { return f === lo; }).length;
           var fingers = fr.length - (atLo > 1 ? atLo - 1 : 0);
-          if (fingers > 4 || checkVoicing(cur, c)) return;
+          // A note 3+ frets above a barre is only reachable on the treble side of it (pinky), not under it on a bass string.
+          var barreFrom = on.filter(function (i) { return cur[i] === lo; })[0];
+          var badReach = atLo > 1 && on.some(function (i) { return cur[i] - lo > 2 && i < barreFrom; });
+          if (fingers > 4 || badReach || checkVoicing(cur, c)) return;
           var opens = on.filter(function (i) { return cur[i] === 0; }).length, hiF = Math.max.apply(null, fr);
           var score = on.length * 2 - start - (hiF - lo) * 1.5 - fingers - (hiF >= 5 ? opens : 0);
           if (score > bestScore) { bestScore = score; best = cur.slice(); }
@@ -304,8 +365,9 @@
     var played = [];
     frets.forEach(function (f, s) { if (f !== null) played.push((OPEN[s] + f) % 12); });
     var rn = { letter: c.letter, acc: c.acc, pc: c.root };
-    var extra = played.filter(function (p, i) { return c.pcs.indexOf(p) < 0 && played.indexOf(p) === i; });
+    var extra = played.filter(function (p, i) { return c.pcs.indexOf(p) < 0 && p !== c.bass && played.indexOf(p) === i; });
     var problems = [];
+    if (c.bass != null && played.length && played[0] !== c.bass) problems.push('doesn\'t have ' + spellIv(rn, (c.bass - c.root + 12) % 12, c.names[(c.bass - c.root + 12) % 12] || '', true) + ' in the bass');
     if (extra.length) problems.push('has ' + extra.map(function (p) { var iv = (p - c.root + 12) % 12; return spellIv(rn, iv, c.names[iv], true); }).join(', ') + ', which ' + (extra.length > 1 ? 'aren\'t' : 'isn\'t') + ' in ' + c.name);
     var missing = c.intervals.filter(function (i) { return c.optional.indexOf(i) < 0 && played.indexOf((c.root + i) % 12) < 0; });
     if (missing.length) problems.push('is missing ' + missing.map(function (i) {
@@ -325,6 +387,7 @@
     'harmonic minor': [0, 2, 3, 5, 7, 8, 11], 'melodic minor': [0, 2, 3, 5, 7, 9, 11],
     'mixolydian b13': [0, 2, 4, 5, 7, 8, 10]
   };
+  var SCALE_TITLE = { 'aug blues': 'blues (Scotty\'s, with the 7)' };
   var SCALE_ALIAS = { 'mixolydian ♭13': 'mixolydian b13', ionian: 'major', aeolian: 'natural minor', 'major scale': 'major', 'minor scale': 'natural minor', 'scotty blues': 'aug blues' };
   // Blues scales are drawn as their pentatonic boxes plus the extra notes inside each window.
   var SCALE_CORE = { blues: [0, 3, 5, 7, 10], 'aug blues': [0, 3, 5, 7, 10], 'major blues': [0, 2, 4, 7, 9] };
@@ -588,6 +651,7 @@
       part = INV_NAMES[INVERSIONS[String(spec.inversion || 'root').toLowerCase()]];
     } else {
       var v = voicing(spec.chord, spec); frets = v.frets; shape = v.shape;
+      if (v.slashMissed) warning = 'no playable shape here puts the bass note lowest; showing the plain chord.';
       if (spec.strings) {
         // Partial voicing: keep the full shape's notes on the chosen strings only (e.g. F E form, strings 1-4 → xx3211).
         var keep = parseStrings(spec.strings);
@@ -617,7 +681,7 @@
     return {
       kind: 'chord', title: title, explicitTitle: !!spec.title, chordName: c.name, shape: shape, frets: frets, barre: barre, sub: sub,
       notes: notes, muted: muted, start: w.start, n: w.n, size: size,
-      root: c.root, rootNote: { letter: c.letter, acc: c.acc, pc: c.root }, names: c.names, flat: c.flat,
+      root: c.root, rootNote: { letter: c.letter, acc: c.acc, pc: c.root }, names: c.names, flat: c.flat, bass: c.bass,
       warning: warning ? prettyName(c.name) + ': ' + warning : null
     };
   }
@@ -784,7 +848,7 @@
           m.sections.push({ title: 'Full', items: [mk(notes, 'full', { start: 1, n: to })] });
         } else throw new Error('Unknown view "' + v + '". Use boxes, full or box.');
       });
-      if (!spec.title) m.title = spellIv(rootNote, 0, '1') + ' ' + name;
+      if (!spec.title) m.title = spellIv(rootNote, 0, '1') + ' ' + (SCALE_TITLE[name] || name);
       m.defaults = { land: true, lab: 2 };
     } else if (spec.notes) {
       var d = neckDiagram(spec, null);
@@ -864,7 +928,8 @@
           out.push((head || d.chordName) + (formTxt ? ' · ' + formTxt : '') + (d.barre ? ' · barre at fret ' + d.barre.f : '') +
             ' · frets ' + d.frets.map(function (f) { return f === null ? 'x' : f; }).join(' ') +
             ' · notes ' + played.map(function (n) { return noteName(d, (OPEN[n.s] + n.f) % 12); }).join(' ') +
-            ' · intervals ' + played.map(function (n) { return ivLabel(d, ivOf(n), nt); }).join(' '));
+            ' · intervals ' + played.map(function (n) { return ivLabel(d, ivOf(n), nt); }).join(' ') +
+            (d.bass != null && d.bass !== d.root ? ' · bass ' + noteName(d, d.bass) + ' (' + ivLabel(d, (d.bass - d.root + 12) % 12, nt) + ')' : ''));
         } else {
           out.push(d.sub ? head : (head ? head + ' · ' : '') + 'frets ' + d.start + '–' + (d.start + d.n - 1));
           for (var s = 0; s < 6; s++) {
@@ -1388,7 +1453,7 @@
   var GV = {
     version: VERSION, render: render, describe: describe,
     key: function (key, mode, sevenths) { return keyChords(key, mode, sevenths).map(function (c) { return { numeral: c.numeral, chord: c.name, scale: c.scale }; }); },
-    voicing: function (name, opts) { var v = voicing(name, opts); return { frets: v.frets, shape: v.shape }; },
+    voicing: function (name, opts) { var v = voicing(name, opts); var o = { frets: v.frets, shape: v.shape }; if (v.slashMissed) o.slashMissed = true; return o; },
     parseChord: parseChord, checkVoicing: function (frets, name) { return checkVoicing(parseFrets(frets), parseChord(name)); },
     scales: Object.keys(SCALES).concat(Object.keys(SCALE_ALIAS)), chordTypes: Object.keys(QUAL),
     // For tests only; not part of the public API.

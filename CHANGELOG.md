@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.5
+
+Fixes
+- Slash chords put the named note in the bass (Lesson 28): D/F♯ 2 x 0 2 3 2, C/G 3 3 2 0 1 0, Am/G 3 0 2 2 1 0, G/B x 2 0 0 0 3. The library adds the note below the shape (muting anything lower) or swaps the lowest string's note; if no shape can, it searches the neck, and if nothing playable has it, it warns. Given frets without the bass note lowest warn too. `describe` adds "bass F♯ (3)".
+- Playability: the lower-voicing search no longer reaches 3+ frets above a barre on a bass string (A6/9 was 5 2 2 2 2 2). A6/9 now uses the E Form 5 4 4 4 5 5.
+- Chord titles write ♯/♭ in the bass note too (D/F♯, C7/B♭).
+- `aug blues` is titled "A blues (Scotty's, with the 7)".
+
 ## v0.3.4
 
 Fixes

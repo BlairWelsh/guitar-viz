@@ -442,5 +442,46 @@ section('v0.3.4: round-2 review fixes');
   ok(!I.buildModel({ chord: 'C7', inversion: '1st', strings: '1-4' }).sections[0].items[0].warning, 'drop 2 has no stretch warning');
 }
 
+section('v0.3.5: slash chords, reach, titles');
+{
+  const fx = (n, o) => GV.voicing(n, o).frets.map((f) => f === null ? 'x' : f).join(' ');
+  const EXPECT = { 'D/F#': '2 x 0 2 3 2', 'C/G': '3 3 2 0 1 0', 'C/E': '0 3 2 0 1 0', 'Am/G': '3 0 2 2 1 0', 'G/B': 'x 2 0 0 0 3',
+    'D/A': 'x 0 0 2 3 2', 'Am/C': 'x 3 2 2 1 0', 'F/C': 'x 3 3 2 1 1', 'Dm/A': 'x 0 0 2 3 1', 'C7/Bb': 'x 1 2 3 1 0', 'E/G#': '4 2 2 1 0 0' };
+  for (const [n, want] of Object.entries(EXPECT)) ok(fx(n) === want, `${n} = ${want} (got ${fx(n)})`);
+  const K = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  let nSlash = 0;
+  for (const r of K) for (const q of ['', 'm', '7', 'm7', 'maj7']) for (const b of K) {
+    if (b === r) continue;
+    const n = r + q + '/' + b, v = GV.voicing(n), on = v.frets.map((f, s) => f === null ? null : s).filter((s) => s !== null);
+    const pc = GV.parseChord(n), biv = (pc.bass - pc.root + 12) % 12;
+    const usual = pc.pcs.includes(pc.bass) || (pc.intervals.length === 3 && [2, 9, 10, 11].includes(biv));
+    if (v.slashMissed) {
+      ok(!usual, `${n}: found a voicing with the bass lowest`);
+      ok(/bass note lowest/.test(I.buildModel({ chord: n }).sections[0].items[0].warning || ''), `${n}: a missed bass warns`);
+      continue;
+    }
+    ok((OPEN[on[0]] + v.frets[on[0]]) % 12 === GV.parseChord(n).bass, `${n}: bass note is the lowest played note`);
+    ok(!GV.checkVoicing(v.frets, n), `${n}: every chord tone present`);
+    const fr = v.frets.filter((f) => f > 0);
+    ok(!fr.length || Math.max(...fr) - Math.min(...fr) <= 3, `${n}: within reach`);
+    nSlash++;
+  }
+  console.log(`  (${nSlash} slash chords checked)`);
+  ok(/bass F♯ \(3\)/.test(GV.describe({ chord: 'D/F#', notation: 'aug' })), 'describe lists the bass note and interval');
+  ok(/in the bass/.test(GV.describe({ chord: 'C/G', frets: 'x32010' })), 'given frets without the bass note warn');
+  ok(/warnings: none/.test(GV.describe({ chord: 'Am/G', frets: '302210' })), 'a non-chord bass note is allowed');
+  ok(I.buildModel({ chord: 'D/F#' }).sections[0].items[0].title === 'D/F♯', 'slash titles use ♯');
+  ok(I.buildModel({ chord: 'C7/Bb' }).sections[0].items[0].title === 'C7/B♭', 'slash titles use ♭');
+  ok(fx('A6/9') === '5 4 4 4 5 5', 'A6/9 default is the E form 5 4 4 4 5 5: ' + fx('A6/9'));
+  for (const q of GV.chordTypes) for (const k of K) {
+    let v; try { v = GV.voicing(k + q); } catch (e) { continue; }
+    if (v.shape !== 'voicing') continue;
+    const on = v.frets.map((f, s) => f === null ? null : s).filter((s) => s !== null), fr = on.map((s) => v.frets[s]).filter((f) => f > 0);
+    const lo = Math.min(...fr), atLo = fr.filter((f) => f === lo).length, barreFrom = on.find((s) => v.frets[s] === lo);
+    ok(!(atLo > 1 && on.some((s) => v.frets[s] - lo > 2 && s < barreFrom)), `${k + q}: no stretch under a barre (${v.frets.join()})`);
+  }
+  ok(/^A blues \(Scotty's/.test(GV.describe({ scale: 'aug blues', key: 'A', box: 5, numbering: 'aug' })), 'aug blues title reads as blues (Scotty\'s)');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
