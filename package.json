@@ -1,0 +1,35 @@
+{
+  "name": "guitar-viz",
+  "version": "0.3.4",
+  "description": "Cadence-style interactive guitar diagrams (chord boxes, scale boxes, fretboards, intervals, quizzes) for Claude chats and web pages. One file, no dependencies.",
+  "main": "guitar-viz.js",
+  "browser": "guitar-viz.js",
+  "jsdelivr": "guitar-viz.js",
+  "unpkg": "guitar-viz.js",
+  "files": [
+    "guitar-viz.js",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node tests/theory.test.js"
+  },
+  "keywords": [
+    "guitar",
+    "chords",
+    "fretboard",
+    "scales",
+    "music-theory",
+    "svg",
+    "diagram"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlairWelsh/guitar-viz.git"
+  },
+  "homepage": "https://github.com/BlairWelsh/guitar-viz#readme",
+  "bugs": "https://github.com/BlairWelsh/guitar-viz/issues",
+  "author": "BlairWelsh",
+  "license": "MIT"
+}
