@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.6
+
+On npm: load from `https://cdn.jsdelivr.net/npm/guitar-viz@0.3.6/guitar-viz.js`, which works in claude.ai artifact pages as well as chat visuals. The Skill now uses it.
+
+New
+- Spread triads (Lesson 28 "open voicings"): `voicing: 'spread'` with `inversion` gives R-5-3, 3-R-5 or 5-3-R on non-adjacent strings (default 6,4,3; any 3 strings). Closed by default, with the open-string version captioned when the closed one sits high.
+- `{ chord: 'C', views: ['forms'] }`: the chord's Forms on one full neck (C → A → G → E → D for C), then each Form's box in order up the neck.
+- Slash chords mark the bass note with a dashed ring.
+
+Fixes
+- Slash chords never double the bass at the same pitch: G/D is x x 0 0 0 3 (not x 5 0 0 0 3).
+
 ## v0.3.5
 
 Fixes

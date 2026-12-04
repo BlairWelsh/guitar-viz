@@ -1,8 +1,8 @@
-/*! guitar-viz v0.3.5 | MIT | Cadence-style guitar diagrams for Claude chats */
+/*! guitar-viz v0.3.6 | MIT | Cadence-style guitar diagrams for Claude chats */
 (function (global) {
   'use strict';
 
-  var VERSION = '0.3.5';
+  var VERSION = '0.3.6';
   var NS = 'http://www.w3.org/2000/svg';
   var OPEN = [40, 45, 50, 55, 59, 64]; // MIDI of open strings, index 0 = low E
   var STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
@@ -315,6 +315,9 @@
           var missing = c.intervals.some(function (iv) { return c.optional.indexOf(iv) < 0 && played.indexOf((c.root + iv) % 12) < 0; });
           var extra = played.some(function (p) { return p !== c.bass && c.pcs.indexOf(p) < 0; });
           if (missing || extra) return;
+          // No unison doubling of the bass (G/D: x 5 0 0 0 3 plays D twice at the same pitch; x x 0 0 0 3 doesn't).
+          var bassMidi = OPEN[s] + f;
+          if (fr.some(function (x, i) { return i > s && x !== null && OPEN[i] + x === bassMidi; })) return;
           var inner = 0; for (var i = s + 1; i < 6; i++) if (fr[i] === null && fr.slice(i).some(function (x) { return x !== null; })) inner++;
           var score = on.length * 3 - inner * 2 - (s >= low0 && fr0[s] !== null ? 2 : 0) - Math.abs(s - low0);
           if (score > bestScore) { bestScore = score; best = { frets: fr, shape: cd.shape }; }
@@ -594,15 +597,20 @@
     var tones = c.intervals.map(function (i) { return (c.root + i) % 12; }).filter(function (p, i, a) { return a.indexOf(p) === i; });
     var n = tones.length, nm = prettyName(c.name);
     if (n < 3 || n > 4) throw new Error('Inversions work for 3- and 4-note chords; ' + nm + ' has ' + n + ' notes');
-    var strs = parseStrings(spec.strings || (n === 3 ? '1-3' : '1-4'));
+    var strs = parseStrings(spec.strings || (spec.voicing === 'spread' ? '6,4,3' : n === 3 ? '1-3' : '1-4'));
     if (strs.length !== n) throw new Error(n === 4
       ? nm + ' has 4 notes, so its inversions need 4 strings, e.g. strings: "1-4", "2-5" or "3-6" (use the plain triad for 3 strings)'
       : 'A triad needs exactly 3 strings, e.g. strings: "1-3"');
     var inv = INVERSIONS[String(spec.inversion || 'root').toLowerCase()];
     if (inv === undefined || inv >= n) throw new Error('inversion must be root, 1st, 2nd' + (n === 4 ? ' or 3rd' : ' (a triad has no 3rd inversion)'));
-    var close = n === 3 || spec.voicing === 'close';
+    var spread = spec.voicing === 'spread';
+    if (spread && n !== 3) throw new Error('Spread voicings are for triads (3-note chords); ' + nm + ' has ' + n + ' notes');
+    var close = (n === 3 && !spread) || spec.voicing === 'close';
     // 4-note chords default to drop 2 (the playable 4-string inversion): bass, then the tones 2, 3 and 1 steps above it.
-    var order = close ? tones.slice(inv).concat(tones.slice(0, inv)) : [0, 2, 3, 1].map(function (k) { return tones[(inv + k) % 4]; });
+    // Spread (Lesson 28 "open voicings"): the close triad with its middle note an octave up, so the notes sit
+    // a 5th/6th apart on non-adjacent strings: root R-5-3, 1st 3-R-5, 2nd 5-3-R.
+    var order = spread ? [0, 2, 1].map(function (k) { return tones[(inv + k) % 3]; })
+      : close ? tones.slice(inv).concat(tones.slice(0, inv)) : [0, 2, 3, 1].map(function (k) { return tones[(inv + k) % 4]; });
     var cands = [];
     for (var f0 = 0; f0 <= 15; f0++) {
       if ((OPEN[strs[0]] + f0) % 12 !== order[0]) continue;
@@ -643,12 +651,13 @@
     if (spec.frets != null) {
       frets = parseFrets(spec.frets);
       warning = checkVoicing(frets, c);
-    } else if (spec.triad || spec.inversion) {
+    } else if (spec.triad || spec.inversion || spec.voicing === 'spread') {
       frets = triadVoicing(c, spec); shape = 'triad';
       var fz = frets.filter(function (f) { return f !== null; }), spanF = Math.max.apply(null, fz) - Math.min.apply(null, fz);
       if (spanF > 4) warning = 'big stretch (' + (spanF + 1) + ' frets); the default drop 2 voicing is easier.';
       if (frets.openAlt) sub = 'open version: ' + frets.openAlt.map(function (f) { return f === null ? 'x' : f; }).join(' ');
-      part = INV_NAMES[INVERSIONS[String(spec.inversion || 'root').toLowerCase()]];
+      var ivx = INVERSIONS[String(spec.inversion || 'root').toLowerCase()];
+      part = spec.voicing === 'spread' ? 'spread ' + ['root', '1st', '2nd'][ivx] : INV_NAMES[ivx];
     } else {
       var v = voicing(spec.chord, spec); frets = v.frets; shape = v.shape;
       if (v.slashMissed) warning = 'no playable shape here puts the bass note lowest; showing the plain chord.';
@@ -783,6 +792,32 @@
       if (!m.title) m.title = prettyName(parseNote(spec.key).letter + parseNote(spec.key).acc) + ' ' + (KEY_MODES[String(mode).toLowerCase()] === 'natural minor' ? 'minor' : String(mode).toLowerCase()) + (spec.progression ? '' : ': chords in the key');
       m.playMode = 'chords';
       m.defaults = { land: false, lab: 0 };
+    } else if (spec.chord && spec.views && spec.views.indexOf('forms') >= 0) {
+      // Lesson 28: "the 5 chord forms all connect up and down the neck". Every Form of the chord on one neck,
+      // then each Form's box, in order up the neck.
+      var fc = parseChord(spec.chord), forms = [];
+      ['E', 'A', 'C', 'G', 'D'].forEach(function (sh) {
+        var vv; try { vv = voicing(spec.chord, { shape: sh }); } catch (e) { return; }
+        var fr = vv.frets.slice(), pos = fr.filter(function (f) { return f !== null; });
+        if (Math.min.apply(null, pos) >= 12) fr = fr.map(function (f) { return f === null ? null : f - 12; });
+        forms.push({ shape: sh, frets: fr, lo: lowestFret(fr) || 0 });
+      });
+      if (forms.length < 2) throw new Error('Only ' + forms.length + ' Form of ' + spec.chord + ' is built in; pass shape or frets instead');
+      forms.sort(function (a, b) { return a.lo - b.lo; });
+      var seen = {}, fnotes = [];
+      forms.forEach(function (fm) { fm.frets.forEach(function (f, st) { if (f !== null && !seen[st + ':' + f]) { seen[st + ':' + f] = 1; fnotes.push({ string: 6 - st, fret: f }); } }); });
+      var hiF = Math.max.apply(null, fnotes.map(function (n) { return n.fret; }));
+      var nd = neckDiagram({ root: fc.letter + fc.acc + (/^m(?!aj)/.test(fc.quality) || fc.quality === 'dim' ? 'm' : ''), notes: fnotes, neck: { from: 1, to: Math.max(12, hiF) } }, 'full');
+      nd.names = fc.names;
+      nd.title = forms.map(function (fm) { return fm.shape; }).join(' → ') + ' Forms, up the neck';
+      m.sections.push({ items: [nd] });
+      m.sections.push({ title: 'Each Form', items: forms.map(function (fm) {
+        var cd = chordDiagram({ chord: spec.chord, frets: fm.frets.map(function (f) { return f === null ? 'x' : f; }).join(' '), title: prettyName(spec.chord) + ' · ' + FORM_LABEL(fm.shape) }, 'box');
+        cd.shape = fm.shape; cd.invert = !spec.orientation; return cd;
+      }) });
+      m.title = prettyName(spec.chord) + ': the ' + forms.length + ' Forms';
+      m.playMode = 'chords';
+      m.defaults = { land: true, lab: 2 };
     } else if (spec.chord) {
       m.sections.push({ items: [chordDiagram(spec, 'large')] });
       m.title = null; // the chord's own caption is the title
@@ -1165,9 +1200,12 @@
       });
       var linkLines = el('g', {}, g); // under the dots
       var mine = [], at = {};
+      // Slash chord: a ring around the bass note, the note that makes it "D/F♯" rather than plain D.
+      var bassS = d.kind === 'chord' && d.bass != null && d.bass !== d.root && d.notes.length ? Math.min.apply(null, d.notes.map(function (n) { return n.s; })) : -1;
       d.notes.forEach(function (n) {
         var midi = OPEN[n.s] + n.f, pc = midi % 12, open = n.f === 0;
         var p = pos(d, z, gx, gy, n.s, n.f);
+        if (n.s === bassS && pc === d.bass) el('circle', { 'class': 'gv-bassring', cx: p[0], cy: p[1], r: z.r + 3.2, style: 'fill:none;stroke:' + FG + ';stroke-dasharray:2.4 2', 'stroke-width': 1.3 }, g);
         var c = el('circle', { 'class': 'gv-dot', cx: p[0], cy: p[1], r: open ? z.r - 1 : z.r, 'stroke-width': 1.25, style: 'transform-box:fill-box;transform-origin:center' }, g);
         var t = el('text', { 'class': 'gv-lbl', x: p[0], y: p[1] + 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': z.fs, style: 'font-family:var(--gv-font);pointer-events:none;transform-box:fill-box;transform-origin:center' }, g);
         texts.push(t);

@@ -483,5 +483,37 @@ section('v0.3.5: slash chords, reach, titles');
   ok(/^A blues \(Scotty's/.test(GV.describe({ scale: 'aug blues', key: 'A', box: 5, numbering: 'aug' })), 'aug blues title reads as blues (Scotty\'s)');
 }
 
+section('v0.3.6: slash unisons, spread triads, Forms view');
+{
+  const fx = (n, o) => GV.voicing(n, o).frets.map((f) => f === null ? 'x' : f).join(' ');
+  ok(fx('G/D') === 'x x 0 0 0 3', 'G/D has no unison bass: ' + fx('G/D'));
+  const K = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  for (const r of K) for (const q of ['', 'm', '7']) for (const b of K) {
+    if (b === r) continue;
+    const v = GV.voicing(r + q + '/' + b); if (v.slashMissed) continue;
+    const on = v.frets.map((f, s) => f === null ? null : s).filter((s) => s !== null), bm = OPEN[on[0]] + v.frets[on[0]];
+    ok(!on.slice(1).some((s) => OPEN[s] + v.frets[s] === bm), `${r + q}/${b}: bass not doubled in unison`);
+  }
+  const PITCH = [40, 45, 50, 55, 59, 64];
+  let nSp = 0;
+  for (const r of K) for (const q of ['', 'm']) for (const inv of ['root', '1st', '2nd']) for (const st of ['6,4,3', '5,3,2', '4,2,1']) {
+    const c = GV.parseChord(r + q); let fr;
+    try { fr = I.triadVoicing(c, { inversion: inv, strings: st, voicing: 'spread', open: true }); } catch (e) { continue; }
+    const on = fr.map((f, s) => f === null ? null : s).filter((s) => s !== null), p = on.map((s) => PITCH[s] + fr[s]);
+    const k = { root: 0, '1st': 1, '2nd': 2 }[inv], tones = c.intervals.map((i) => (c.root + i) % 12);
+    ok(p[0] % 12 === tones[k], `${r + q} spread ${inv} ${st}: bass is the inversion's tone`);
+    ok(p[1] - p[0] >= 7 && p[2] - p[1] >= 5, `${r + q} spread ${inv} ${st}: notes a 5th/6th apart (${p})`);
+    ok(new Set(p.map((x) => x % 12)).size === 3, `${r + q} spread ${inv} ${st}: all three tones`);
+    nSp++;
+  }
+  console.log(`  (${nSp} spread triads checked)`);
+  ok(I.buildModel({ chord: 'C', voicing: 'spread' }).sections[0].items[0].title === 'C · spread root', 'spread title');
+  const fm = I.buildModel({ chord: 'C', views: ['forms'] });
+  ok(fm.sections[1].items.map((d) => d.shape).join('') === 'CAGED', 'C Forms run C-A-G-E-D up the neck: ' + fm.sections[1].items.map((d) => d.shape).join(''));
+  ok(fm.sections[1].items.every((d) => !d.warning), 'every Form is a correct C');
+  ok(fm.sections[0].items[0].notes.every((n) => [0, 4, 7].includes((OPEN[n.s] + n.f) % 12)), 'Forms neck only has C, E, G');
+  ok(fm.title === 'C: the 5 Forms', 'Forms title');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
