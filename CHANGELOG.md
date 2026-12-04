@@ -109,10 +109,13 @@ New
 - Node export: `require('./guitar-viz.js')`.
 - Samples that can't load fall back to the synth silently.
 
-## Next
-- AUG Boxes 6, 7, 9, 11, 12 and 7-note scale Boxes from the support-package charts.
-- Playwright visual tests (tests/visual).
-- Later: strumming grid; npm for artifact pages.
+## Next (from the v0.3.6 reviews, parked)
+- Audio in artifact pages: ship the samples inside the npm package (artifact pages block fetching them; Play falls back to the synth).
+- Open voicings: caption in Scotty's words ("C · open voicing · 5-3-1"); fall back to the open-string version instead of erroring; confirm default strings from p.57.
+- Forms view: label each Form's fret span on the neck; optional notes drawn hollow (Am G form).
+- Caption drop 2 inversions as "drop 2".
+- Roadmap: lick/tab notation (Lesson 25), chord tones inside a Box (`over: 'Dm'`), secondary dominants (V/vi), ear-training quiz, strumming grid.
+- AUG Boxes and CHORDS 8–11 slash shapes: verify from the support PDF (attach the file itself in a chat).
 
 ## v0.1.0
 First release.
